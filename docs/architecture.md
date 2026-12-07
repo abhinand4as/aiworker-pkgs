@@ -343,7 +343,9 @@ ffw_isaac_bringup.description
   │                     → Isaac URDF importer (6.1+ resolves package URIs itself; we still
   │                       resolve, so the import does not depend on the Isaac process's env)
   ├── for_mock(urdf)    <hardware> of ffw_sg2_follower / ffw_sg2_base → mock_components/GenericSystem,
-  │                     drop gpio and ffw_sg2_sensor  → ros2_control_node in CI (no simulator)
+  │                     drop gpio and ffw_sg2_sensor  → ros2_control_node in CI (no simulator);
+  │                     RSP publishes it in mock mode, since Jazzy's controller manager reads its
+  │                     URDF only from /robot_description (links and joints equal for_rsp's)
   └── validate(urdf, variant)   joint set and interfaces equal robot_spec, else raise with a diff
 ```
 

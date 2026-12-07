@@ -13,6 +13,12 @@ Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
 
 ### Added
 
+- `ffw_isaac_bringup` (Phase 2): `robot_spec`, `description` (`for_rsp`, `for_import`,
+  `for_mock`, `validate`), `controllers` (merge of upstream controller YAML with
+  `config/controllers_isaac.yaml`, merging upstream's repeated `/**:` keys as ROS does),
+  `robot.launch.py` (`hardware:=isaac|mock`, `rviz`, `teleop`), `rviz.launch.py`,
+  `wait_for_sim.py`; tier-1 contract tests and tier-2 `mock` tests (all controllers active;
+  swerve `/cmd_vel` -> `/odom`).
 - `ai_worker` as a submodule at `workspace/src/ai_worker` (branch `jazzy`), and
   `workspace/deps.repos` with every upstream dependency pinned to a SHA.
 - `scripts/sync-upstream.sh`: moves the submodule, re-pins `deps.repos`, prints the changelog
