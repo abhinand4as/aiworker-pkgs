@@ -1,0 +1,43 @@
+# colcon workspace build artifacts
+workspace/build/
+workspace/install/
+workspace/log/
+
+# Generated robot USD and downloaded environments (regenerated from the URDF; see usd_cache.py)
+workspace/assets/
+
+# vcs import target for workspace/deps.repos (pinned upstream dependencies)
+workspace/src/deps/
+
+# workspace/.clang-format, .clang-tidy, .clangd and ruff.toml are committed relative symlinks
+# to the repo-root configs.
+
+# Keep the source directory in git before any package exists
+!workspace/src/
+!workspace/src/.gitkeep
+
+# Environment files
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.pytest_cache/
+.ruff_cache/
+
+# IDE
+.idea/
+workspace/.vscode/
+workspace/src/.vscode/
+
+# Temporary files
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db

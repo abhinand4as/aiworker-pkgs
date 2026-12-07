@@ -276,7 +276,8 @@ package exists to own them.
   `ros-jazzy-realsense2-description` (the follower xacro includes `_d405.urdf.xacro`),
   `ros-jazzy-dual-laser-merger`, `ros-jazzy-ros2-control`, `ros-jazzy-ros2-controllers`,
   `ros-jazzy-navigation2`, `ros-jazzy-nav2-bringup`, `ros-jazzy-slam-toolbox`, `ros-jazzy-moveit`,
-  `ros-jazzy-teleop-twist-keyboard`, `python3-vcstool`, `ruff`, `clang-format`, `tmux`.
+  `ros-jazzy-teleop-twist-keyboard`, `python3-vcstool`, `pipx`, `clang-format`, `tmux`. ruff has no apt
+  package on noble: `pipx install` at the version pinned in `scripts/lib/deps.sh`.
 - **Build scope**: `colcon build --symlink-install --packages-up-to ffw_isaac_bringup
   ffw_isaac_navigation ffw_isaac_moveit_config`. Upstream packages that fail on this host and are
   not needed go in `scripts/dev.sh`'s skip list with a reason.

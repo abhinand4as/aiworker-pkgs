@@ -1,0 +1,41 @@
+{
+    "python.analysis.extraPaths": [
+        "/opt/ros/jazzy/lib/python3.12/site-packages",
+        "${workspaceFolder}/workspace/install/lib/python3.12/site-packages",
+        "${workspaceFolder}/workspace/src/ffw_isaac_bringup"
+    ],
+    "python.defaultInterpreterPath": "/usr/bin/python3",
+    "files.associations": {
+        "*.repos": "yaml",
+        "*.xacro": "xml",
+        "*.urdf": "xml",
+        "*.srdf": "xml",
+        "*.usda": "plaintext"
+    },
+    "files.exclude": {
+        "workspace/build": true,
+        "workspace/log": true
+    },
+    "search.exclude": {
+        "workspace/install": true,
+        "workspace/assets": true
+    },
+    "terminal.integrated.defaultProfile.linux": "bash",
+    "editor.formatOnSave": false,
+    "editor.rulers": [100],
+    // --- C++ (none planned for v1): clangd with the colcon compile database ---
+    "C_Cpp.intelliSenseEngine": "disabled",
+    "clangd.arguments": [
+        "--compile-commands-dir=${workspaceFolder}/workspace/build",
+        "--clang-tidy",
+        "--fallback-style=file"
+    ],
+    // --- Python: ruff, config at the repository root ---
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff",
+        "editor.formatOnSave": false,
+        "editor.codeActionsOnSave": {}
+    },
+    "ruff.configuration": "${workspaceFolder}/ruff.toml",
+    "ROS2.distro": "jazzy"
+}

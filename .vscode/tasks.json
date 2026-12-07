@@ -1,0 +1,47 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "aiw: build",
+      "type": "shell",
+      "command": "./scripts/dev.sh build",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc"],
+      "detail": "colcon build --symlink-install of our packages (compile_commands.json for clangd)."
+    },
+    {
+      "label": "aiw: test",
+      "type": "shell",
+      "command": "./scripts/dev.sh test",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": [],
+      "detail": "All tests except label 'simulator' (what CI runs)."
+    },
+    {
+      "label": "aiw: test-sim",
+      "type": "shell",
+      "command": "./scripts/dev.sh test-sim",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": "test",
+      "problemMatcher": [],
+      "detail": "Simulator suites; needs Isaac Sim 6.2.0 and a GPU."
+    },
+    {
+      "label": "aiw: lint",
+      "type": "shell",
+      "command": "./scripts/dev.sh lint",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "detail": "ruff check, ruff format --check, clang-format, bash -n."
+    },
+    {
+      "label": "aiw: doctor",
+      "type": "shell",
+      "command": "./scripts/dev.sh doctor",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

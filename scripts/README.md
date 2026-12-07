@@ -1,0 +1,18 @@
+# scripts
+
+Host-side scripts, run from anywhere in the repository.
+
+| Script | What it does |
+|---|---|
+| `setup.sh` | Idempotent host setup: apt packages, ruff (pipx, pinned), rosdep, the `ai_worker` submodule, `vcs import` of `workspace/deps.repos`, `rosdep install`. `--ci` for the CI container, `--skip-apt` without sudo. |
+| `dev.sh` | `build [pkg...]`, `test [pkg...]` (all but label `simulator`), `test-sim [pkg...]`, `lint`, `format`, `clean`, `doctor`. Sources `lib/env.sh` itself. |
+| `lib/env.sh` | Source it in every terminal: `/opt/ros/jazzy` + the workspace overlay, `ISAACSIM_PATH`, `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`; reports the Isaac version. bash and zsh. |
+| `lib/deps.sh` | The apt package list, the pinned ruff version and the supported Isaac version, shared by `setup.sh` and `dev.sh doctor`. |
+
+Planned: `sync-upstream.sh` (Phase 1), `lib/panes.sh` and `demos/*.sh` (Phases 7-9).
+
+## Why Isaac must start from a sourced shell
+
+Isaac Sim 6.2 uses its bundled ROS 2 Jazzy libraries when started without ROS sourced. The
+in-process Controller Manager has to load `ffw_swerve_drive_controller` from our overlay, which is
+built against `/opt/ros/jazzy`, so Isaac is always started after `source scripts/lib/env.sh`.
