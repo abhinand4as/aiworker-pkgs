@@ -13,6 +13,15 @@ Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
 
 ### Added
 
+- `ffw_isaac_bringup` (Phase 3): robot USD pipeline. `ros2 run ffw_isaac_bringup import_robot`
+  imports the SG2 with URDF Importer 3.11.12 (Isaac Sim 6.2.0) into
+  `workspace/assets/usd/ffw_sg2_rev1_follower/<key>/ffw_sg2.usd`, cached by a hash of the import
+  URDF, its meshes, the importer version, `isaac/import_robot.py` and `physics.yaml`'s `asset`
+  section. Post-import fixes: PhysX mimic on the gripper followers, base collider raised to 3 cm,
+  wheel friction material, articulation solver settings; then a drop test (three wheels down, base
+  clear, gripper followers tracking). `gains` + `config/isaac/drive_gains.yaml` (per-radian SI,
+  converted to USD per-degree). `robot_usd.resolve(robot_usd=...)` accepts another USD for
+  diagnosis only. Tier-1 tests `test_gains_units`, `test_gains_interfaces`, `test_usd_cache`.
 - `ffw_isaac_bringup` (Phase 2): `robot_spec`, `description` (`for_rsp`, `for_import`,
   `for_mock`, `validate`), `controllers` (merge of upstream controller YAML with
   `config/controllers_isaac.yaml`, merging upstream's repeated `/**:` keys as ROS does),

@@ -86,6 +86,19 @@ ls "$(ros2 pkg prefix ffw_swerve_drive_controller)/share/ament_index/resource_in
 
 (`grep -r` does not find it: `--symlink-install` makes the index entries symlinks. Use `grep -R`.)
 
+## 6. Import the robot into USD (needs Isaac Sim 6.2.0)
+
+```bash
+ros2 run ffw_isaac_bringup import_robot
+# [import_robot] importing into .../workspace/assets/usd/ffw_sg2_rev1_follower/<key12> ...
+# [import_robot] done: .../<key12>/ffw_sg2.usd
+ros2 run ffw_isaac_bringup import_robot    # again: "cache hit", instant
+```
+
+The first run starts Isaac headless (about 20 s) and ends with a drop test of the imported robot.
+On failure the last lines name the log, `<key12>/import.log`. Details:
+[`ffw_isaac_bringup` README, "Robot USD"](../../workspace/src/ffw_isaac_bringup/README.md#robot-usd).
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -93,4 +106,6 @@ ls "$(ros2 pkg prefix ffw_swerve_drive_controller)/share/ament_index/resource_in
 | `Could not find ... ament_cmake_vendor_package` building `osqp_eigen_vendor` | `rosdep install` did not run; see step 2 |
 | `package 'ffw_bringup' not found` from xacro | build `ffw_bringup` (`./scripts/dev.sh build`) and re-source `env.sh` |
 | `doctor`: `deps/<name> at X, deps.repos pins Y` | `./scripts/setup.sh --skip-apt` moves the checkout to the pin |
+| `import_robot`: `no Isaac Sim at ...` | set `ISAACSIM_PATH`, or source `scripts/lib/env.sh` |
+| `import_robot`: `Isaac import failed; see .../import.log` | search the log for `Traceback`; `drop test failed` lists what the robot did wrong |
 | `doctor`: submodule differs from recorded commit | `git submodule update --init` |

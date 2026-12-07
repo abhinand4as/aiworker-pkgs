@@ -388,7 +388,9 @@ ffw_isaac_bringup/
 │   ├── controllers.py            merge(upstream, overlay) -> per-run YAML; spawn list
 │   ├── gains.py                  YAML -> per-joint USD drive params; rad<->deg; interface class
 │   ├── sensors_spec.py           lidar/IMU/camera specs, validated against URDF links
-│   └── usd_cache.py              cache key (sha256 of import URDF + importer version + fixes)
+│   ├── usd_cache.py              cache key (sha256 of import URDF + meshes + importer version +
+│   │                             import script + physics.yaml asset section), layout, manifest
+│   └── robot_usd.py              ROS side of the import: cache lookup, runs isaac/import_robot.py
 ├── isaac/                        runs ONLY inside $ISAACSIM_PATH/python.sh
 │   ├── sim_app.py                entry point: SimulationApp, stage, robot, graphs, loop
 │   ├── import_robot.py           URDF -> USD, post-import fixes (mimic, colliders, materials)
@@ -425,23 +427,38 @@ ffw_isaac_bringup/
 #### 7.1.1 Robot USD pipeline (offline, cached)
 
 - Input: `description.for_import()` output.
-- Importer: URDF Importer 3.x Python API (`isaacsim.asset.importer.urdf`, `URDFImporter` +
-  `URDFImporterConfig`; in 6.2 the importer is loaded from the separate `isaacsim-asset` wheel, so
-  verify the import path against the installed version). `fix_base=False` (mobile robot),
+- Importer: URDF Importer 3.11.12 Python API (`isaacsim.asset.importer.urdf`, `URDFImporter` +
+  `URDFImporterConfig`), loaded from the extension's `pip_prebundle` on the installed 6.2.0 (only
+  the asset transformer moved to the `isaacsim-asset` wheel). `fix_base=False` (mobile robot),
   `merge_fixed_joints=False` (sensor and end-effector frames must survive as prims), explicit
-  `usd_path` under `workspace/assets/usd/`. The importer records the source URDF on the asset
-  (`isaac:sourceUrdf`), which the Controller Manager uses when no overlay URDF is given.
-- Post-import fixes, each idempotent, logged, and recorded in the asset's `manifest.json`:
+  `usd_path` (`<entry>/import/`). The output is a layered package whose physics sits in a
+  `Physics` variant set with no default selection; our `ffw_sg2.usd` references it, selects
+  `physx`, and holds every fix as an override, so the importer's files are never edited.
+  The importer does **not** write `isaac:sourceUrdf`, and the Controller Manager reads that key
+  from the stage's root layer only (as a sensor/hardware overlay): we write it on `ffw_sg2.usd`
+  for when that file is opened as the stage, and the sim app passes `urdfPath` explicitly.
+- Post-import fixes, each checked after authoring and recorded in `manifest.json`
+  (plan Phase 3; `isaac/import_robot.py` has the exploration notes):
   1. **Mimic joints**: 6.x imports author `NewtonMimicAPI` only. For PhysX, author
      `PhysxMimicJointAPI` (`rotX`) on `gripper_{l,r}_joint{2,3,4}` with reference `joint1`,
      `gearing = -multiplier` (= -1), `naturalFrequency = 1500`, `dampingRatio = 5` (cyclo_lab's
      values). Leave `NewtonMimicAPI` in place; it is harmless under PhysX.
-  2. **Base collider**: convex decomposition for `base_link`; if a ground-contact check finds the
-     base touching the plane, replace its collider with boxes above z = 0.03 m (sim-only, logged).
+  2. **Base collider**: the importer collides `base_link` as one convex hull of the base
+     assembly, whose floor is the mesh's 5 mm vertex. If that floor is below
+     `physics.yaml` `min_clearance_m` (0.03 m) or the drop test finds a base contact, the
+     collision-only instance is deactivated and one box over the same footprint, floor at 0.03 m,
+     replaces it (measured at ai_worker 6e9f531: always replaced).
   3. **Physics materials**: high-friction material on the three wheel colliders.
-  4. **Articulation**: root on `base_link`, self-collision off, solver iterations 32/1.
+  4. **Articulation**: root on `base_link`, self-collision off, solver iterations 32/1
+     (`PhysxArticulationAPI`, which importer 3.10+ no longer authors).
+  5. **Drop test** (a check, not a fix): on a throwaway stage the robot stands on a ground plane,
+     held by `drive_gains.yaml`, with each gripper leader sent to 0.5 rad; it must end on three
+     wheels with base_link clear and the followers within 0.05 rad of their leader. A wrong mimic
+     sign fails it (leaders stall at 0.22 rad).
 - Output: `workspace/assets/usd/ffw_sg2_rev1_follower/<cache-key>/ffw_sg2.usd` + `current` symlink.
   `sim.launch.py` recomputes the key; `regenerate_usd:=auto` (default) re-imports when stale.
+  `robot_usd:=<path>` loads another USD instead (e.g. cyclo_lab's `FFW_SG2.usd`), for diagnosis
+  only, never in tests or demos (plan Phase 3 [DECIDE], 2026-12-07: yes).
 - **Drive gains are applied by the sim app before Play** from `drive_gains.yaml`, never baked into
   the USD. They do double duty: physics tuning *and* interface selection for the Controller
   Manager (stiffness > 0 -> position; stiffness = 0 and damping > 0 -> velocity). `gains.py`
