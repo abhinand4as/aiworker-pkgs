@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "ms-python.python",
+    "charliermarsh.ruff",
+    "llvm-vs-code-extensions.vscode-clangd",
+    // Successor of the deprecated ms-iot.vscode-ros named in the plan.
+    "Ranch-Hand-Robotics.rde-pack",
+    "redhat.vscode-yaml",
+    "redhat.vscode-xml"
+  ]
+}

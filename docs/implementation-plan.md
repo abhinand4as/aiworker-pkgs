@@ -408,11 +408,12 @@ navigation and MoveIt demos by following `docs/guides/getting-started.md` alone.
 ```bash
 # ROS 2 Jazzy already at /opt/ros/jazzy; Isaac Sim 6.2.0 at ~/apps/robotics/isaacsim
 sudo apt update && sudo apt install -y \
-  python3-vcstool python3-rosdep python3-colcon-common-extensions ruff clang-format tmux \
+  python3-vcstool python3-rosdep python3-colcon-common-extensions pipx clang-format tmux \
   ros-jazzy-realsense2-description ros-jazzy-dual-laser-merger \
   ros-jazzy-ros2-control ros-jazzy-ros2-controllers \
   ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox ros-jazzy-moveit \
   ros-jazzy-teleop-twist-keyboard ros-jazzy-xacro
+pipx install ruff==0.17.6   # no apt package on noble; version pinned in scripts/lib/deps.sh
 # Check each with `apt-cache policy <pkg>`; build any missing one from source via deps.repos
 # and note it in docs/guides/getting-started.md.
 
@@ -530,7 +531,7 @@ def build_control_graph(articulation_root: str, controllers_yaml: str) -> None:
             og.Controller.Keys.SET_VALUES: [
                 ("manager.inputs:targetPrim", articulation_root),
                 ("manager.inputs:controllerConfig", controllers_yaml),
-                ("manager.inputs:urdfPath", ""),                   # falls back to isaac:sourceUrdf
+                ("manager.inputs:urdfPath", ""),  # falls back to isaac:sourceUrdf
                 ("manager.inputs:namespace", ""),
                 ("manager.inputs:publishRobotDescription", False),  # RSP owns /robot_description
                 ("manager.inputs:useSimTime", True),

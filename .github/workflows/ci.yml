@@ -1,0 +1,53 @@
+# Builds the workspace and runs the tests that need no simulator, then lints.
+#
+# Simulator suites (ctest label `simulator`) need Isaac Sim 6.2 and a GPU, so they run locally
+# only: ./scripts/dev.sh test-sim. The PR template asks for their results.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-test-lint:
+    runs-on: ubuntu-24.04
+    container: ros:jazzy
+    timeout-minutes: 60
+    steps:
+      # Without git in the container, actions/checkout falls back to a tarball and skips submodules.
+      - name: Install git
+        run: apt-get update && apt-get install -y --no-install-recommends git
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # The workspace is owned by the runner user, the container runs as root.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Setup
+        run: ./scripts/setup.sh --ci
+
+      - name: Build
+        run: ./scripts/dev.sh build
+
+      - name: Test (no simulator)
+        run: ./scripts/dev.sh test
+
+      - name: Lint
+        run: ./scripts/dev.sh lint
