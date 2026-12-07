@@ -17,8 +17,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Our packages, in dependency order. Upstream packages are built only as their dependencies.
 AIW_PACKAGES=(ffw_isaac_bringup ffw_isaac_navigation ffw_isaac_moveit_config)
 
+# Upstream packages our stack consumes (architecture section 2). Always built, so `build` with no
+# arguments yields a usable overlay even before our own packages exist. Their dependencies
+# (cyclo_control, dynamixel_hardware_interface, ...) come along through --packages-up-to.
+AIW_UPSTREAM_PACKAGES=(ffw_description ffw_bringup ffw_swerve_drive_controller ffw_moveit_config
+  ffw_navigation)
+
 # Upstream packages that fail to build on this host and that nothing of ours needs. One line each,
-# with the reason. Empty until Phase 1 builds ai_worker.
+# with the reason. Empty: at ai_worker 6e9f531 the whole workspace builds once rosdep has run.
 AIW_SKIP_PACKAGES=()
 
 log() { printf '[dev] %s\n' "$*" >&2; }
@@ -58,10 +64,9 @@ cmd_build() {
   source_env
   local pkgs skips
   mapfile -t pkgs < <(packages_or_args "$@")
-  if [ "${#pkgs[@]}" -eq 0 ]; then
-    log "no ffw_isaac_* packages under workspace/src yet; nothing to build"
-    return 0
-  fi
+  [ "$#" -gt 0 ] || pkgs+=("${AIW_UPSTREAM_PACKAGES[@]}")
+  [ -d "${ROOT}/workspace/src/ai_worker/ffw_description" ] ||
+    die "workspace/src/ai_worker is empty; run ./scripts/setup.sh"
   mapfile -t skips < <(skip_args)
   cd "${ROOT}/workspace"
   colcon build --symlink-install \
@@ -244,7 +249,7 @@ cmd_doctor() {
   echo "Upstream"
   if git -C "${ROOT}" config -f .gitmodules --get-regexp '^submodule\..*\.path$' >/dev/null 2>&1; then
     local line
-    while read -r line; do
+    while IFS= read -r line; do
       case "${line}" in
         ' '*) pass "submodule at recorded commit: ${line# }" ;;
         '-'*) fail "submodule not initialised: ${line#-} (git submodule update --init)" ;;
@@ -252,7 +257,21 @@ cmd_doctor() {
       esac
     done < <(git -C "${ROOT}" submodule status)
   else
-    warn "no submodules yet (ai_worker is added in Phase 1)"
+    fail "no ai_worker submodule (git submodule update --init)"
+  fi
+  if [ -f "${ROOT}/workspace/deps.repos" ]; then
+    local name want have
+    while read -r name want; do
+      have="$(git -C "${ROOT}/workspace/src/deps/${name}" rev-parse HEAD 2>/dev/null || true)"
+      if [ -z "${have}" ]; then
+        fail "deps/${name} missing (./scripts/setup.sh)"
+      elif [ "${have}" = "${want}" ]; then
+        pass "deps/${name} at pinned ${want:0:7}"
+      else
+        fail "deps/${name} at ${have:0:7}, deps.repos pins ${want:0:7} (./scripts/setup.sh)"
+      fi
+    done < <(awk '/^  [^ ].*:$/ {n=$1; sub(/:$/, "", n)} /version:/ {print n, $2}' \
+      "${ROOT}/workspace/deps.repos")
   fi
 
   echo

@@ -89,7 +89,8 @@ fi
 if [ -f "${ROOT}/workspace/deps.repos" ]; then
   log "vcs import workspace/deps.repos -> workspace/src/deps"
   mkdir -p "${ROOT}/workspace/src/deps"
-  vcs import --recursive --skip-existing "${ROOT}/workspace/src/deps" <"${ROOT}/workspace/deps.repos"
+  # No --skip-existing: existing checkouts must move when sync-upstream.sh changes a pin.
+  vcs import --recursive "${ROOT}/workspace/src/deps" <"${ROOT}/workspace/deps.repos"
 fi
 
 if find "${ROOT}/workspace/src" -name package.xml -print -quit | grep -q .; then

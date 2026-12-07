@@ -8,7 +8,8 @@ ROBOTIS's [`ai_worker`](https://github.com/ROBOTIS-GIT/ai_worker) packages are c
 as a git submodule. Everything Isaac-specific lives in this repository's own `ffw_isaac_*`
 packages, and the robot runs the same `ros2_control` controllers and YAML as the real one.
 
-> **Status: Phase 0 (scaffold).** No packages yet. See the
+> **Status: Phase 1 (upstream integration).** `ai_worker` `6e9f531` (ffw 2.3.6) builds in the
+> workspace; no `ffw_isaac_*` packages yet. See the
 > [implementation plan](docs/implementation-plan.md) for what comes next.
 
 ## Requirements
@@ -49,6 +50,8 @@ See [`scripts/README.md`](scripts/README.md).
 
 ## Documentation
 
+- [Getting started](docs/guides/getting-started.md)
+- [Moving to a new ai_worker commit](docs/guides/upstream-sync.md)
 - [Architecture](docs/architecture.md)
 - [Implementation plan](docs/implementation-plan.md)
 - [Decisions (ADRs)](docs/decisions/README.md)
