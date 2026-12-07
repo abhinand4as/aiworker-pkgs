@@ -1,0 +1,61 @@
+# Joint drive gains for the FFW-SG2 in Isaac Sim 6.2.0.
+#
+# Applied to the robot's USD drives by the sim app before Play (Phase 4); never baked into the
+# robot USD. They do two jobs:
+#   - physics: how stiffly each joint follows its controller's command;
+#   - interface selection: the in-process Controller Manager infers each joint's command interface
+#     from its drive. stiffness > 0 -> position; stiffness 0 and damping > 0 -> velocity.
+#     test_gains_interfaces checks this against the controllers we spawn.
+#
+# Units are SI per radian for revolute joints and per metre for prismatic ones (only lift_joint):
+#   stiffness N*m/rad | N/m, damping N*m*s/rad | N*s/m, max_force N*m | N,
+#   max_velocity rad/s | m/s.
+# USD angular drives are per degree; ffw_isaac_bringup/gains.py converts, nothing else does.
+# max_force / max_velocity: omit to keep what the importer took from the URDF <limit>.
+#
+# Every movable joint must match exactly one group (re.fullmatch on the joint name).
+# `follower: true` marks a mimic follower: PhysX couples it to its leader, no controller commands
+# it, and no drive target or gain comes from here.
+#
+# Seeds: stiffness/damping from cyclo_lab's Isaac Lab actuator config (architecture 2.2); arm
+# max_force from the Dynamixel limits in cyclo_lab's FFW_SG2.usd (DY-80 61.4, DY-70 31.7,
+# DP-42 5.1 N*m). Tune in Phase 5, each change with what it fixed and the measured effect.
+groups:
+  steering:
+    joints: "(left|right|rear)_wheel_steer"
+    stiffness: 10000.0
+    damping: 100.0
+  wheels:
+    joints: "(left|right|rear)_wheel_drive"
+    stiffness: 0.0  # velocity interface for swerve_drive_controller
+    damping: 40.0
+  lift:
+    joints: "lift_joint"
+    stiffness: 10000.0  # N/m
+    damping: 100.0  # N*s/m
+  arm_dy80:
+    joints: "arm_[lr]_joint[12]"
+    stiffness: 600.0
+    damping: 30.0
+    max_force: 61.4
+  arm_dy70:
+    joints: "arm_[lr]_joint[3-6]"
+    stiffness: 600.0
+    damping: 20.0
+    max_force: 31.7
+  wrist_dp42:
+    joints: "arm_[lr]_joint7"
+    stiffness: 200.0
+    damping: 3.0
+    max_force: 5.1
+  gripper:
+    joints: "gripper_[lr]_joint1"
+    stiffness: 100.0
+    damping: 4.0
+  gripper_mimic:
+    joints: "gripper_[lr]_joint[234]"
+    follower: true
+  head:
+    joints: "head_joint[12]"
+    stiffness: 150.0
+    damping: 3.0

@@ -8,9 +8,10 @@ ROBOTIS's [`ai_worker`](https://github.com/ROBOTIS-GIT/ai_worker) packages are c
 as a git submodule. Everything Isaac-specific lives in this repository's own `ffw_isaac_*`
 packages, and the robot runs the same `ros2_control` controllers and YAML as the real one.
 
-> **Status: Phase 2 (mock-hardware robot).** `ai_worker` `6e9f531` (ffw 2.3.6) builds in the
-> workspace, and `ffw_isaac_bringup` runs the SG2's upstream controllers against
-> `mock_components` (`robot.launch.py hardware:=mock`). No simulator yet. See the
+> **Status: Phase 3 (robot USD).** `ai_worker` `6e9f531` (ffw 2.3.6) builds in the workspace,
+> `ffw_isaac_bringup` runs the SG2's upstream controllers against `mock_components`
+> (`robot.launch.py hardware:=mock`), and `ros2 run ffw_isaac_bringup import_robot` imports the SG2
+> into a cached USD for Isaac Sim 6.2.0. The Isaac app itself comes in Phase 4. See the
 > [implementation plan](docs/implementation-plan.md) for what comes next.
 
 ## Requirements
@@ -31,13 +32,14 @@ git clone --recurse-submodules <repo-url> aiworker-pkgs && cd aiworker-pkgs
 source scripts/lib/env.sh   # Jazzy + overlay + ISAACSIM_PATH + Fast DDS; run Isaac from here
 ./scripts/dev.sh doctor
 ros2 launch ffw_isaac_bringup robot.launch.py hardware:=mock teleop:=true   # no simulator
+ros2 run ffw_isaac_bringup import_robot     # URDF -> USD for Isaac Sim (cached)
 ```
 
 ## Packages
 
 | Package | Purpose | Status |
 |---|---|---|
-| [`ffw_isaac_bringup`](workspace/src/ffw_isaac_bringup/README.md) | Description variants, controller YAML merge, robot USD, Isaac app, launch | mock hardware works (Phase 2); Isaac in Phase 3-6 |
+| [`ffw_isaac_bringup`](workspace/src/ffw_isaac_bringup/README.md) | Description variants, controller YAML merge, robot USD, Isaac app, launch | mock hardware (Phase 2) and robot USD (Phase 3) work; Isaac app in Phase 4-6 |
 | `ffw_isaac_navigation` | slam_toolbox, AMCL, Nav2 (MPPI Omni) | planned (Phase 7) |
 | `ffw_isaac_moveit_config` | MoveIt 2 configuration and launch | planned (Phase 8) |
 

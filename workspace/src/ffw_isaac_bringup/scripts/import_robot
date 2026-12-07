@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""ros2 run ffw_isaac_bringup import_robot [--force]: SG2 URDF -> USD, cached by content.
+
+Run from a shell where scripts/lib/env.sh was sourced; Isaac inherits that environment.
+The logic lives in ffw_isaac_bringup.robot_usd so sim.launch.py can share it.
+"""
+
+import sys
+
+from ffw_isaac_bringup import robot_usd
+
+if __name__ == "__main__":
+    sys.exit(robot_usd.main())
