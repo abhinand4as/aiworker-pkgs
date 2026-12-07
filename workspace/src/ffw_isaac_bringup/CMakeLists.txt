@@ -8,8 +8,9 @@ find_package(ament_cmake_python REQUIRED)
 
 ament_python_install_package(${PROJECT_NAME})
 
-install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
-install(PROGRAMS scripts/wait_for_sim.py DESTINATION lib/${PROJECT_NAME})
+# isaac/ runs under $ISAACSIM_PATH/python.sh, so it ships as data, not as a Python package.
+install(DIRECTORY launch config isaac DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/import_robot scripts/wait_for_sim.py DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
@@ -20,7 +21,8 @@ if(BUILD_TESTING)
   set(_env "FFW_ISAAC_BRINGUP_SRC=${CMAKE_CURRENT_SOURCE_DIR}")
 
   # Tier 1: pure Python contract tests.
-  foreach(_t description_variants controller_contract controllers_merge launch_args)
+  foreach(_t description_variants controller_contract controllers_merge launch_args
+      gains_units gains_interfaces usd_cache)
     ament_add_pytest_test(test_${_t} test/test_${_t}.py ENV ${_env} TIMEOUT 120)
   endforeach()
 

@@ -67,6 +67,8 @@ SYSTEM_JOINTS = {FOLLOWER_SYSTEM: FOLLOWER_JOINTS, BASE_SYSTEM: BASE_JOINTS}
 # Every non-fixed URDF joint: controllable ones plus the mimic followers.
 CONTROLLABLE_JOINTS = (*FOLLOWER_JOINTS, *BASE_JOINTS)
 ALL_MOVABLE_JOINTS = (*CONTROLLABLE_JOINTS, *(m.follower for m in MIMIC_JOINTS))
+# Prismatic joints: gains in N/m, not converted to per-degree like the revolute ones.
+LINEAR_JOINTS = LIFT_JOINTS
 
 # Frames other components attach to (sensors in Isaac, scan merger, Nav2, MoveIt).
 BASE_LINK = "base_link"

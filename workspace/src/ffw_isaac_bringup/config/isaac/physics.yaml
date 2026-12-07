@@ -1,0 +1,42 @@
+# PhysX parameters for the FFW-SG2 in Isaac Sim 6.2.0.
+#
+# `asset` is baked into the robot USD by isaac/import_robot.py and is part of the USD cache key
+# (ffw_isaac_bringup/usd_cache.py): changing anything under it re-imports the robot on the next
+# `ros2 run ffw_isaac_bringup import_robot` (or launch, from Phase 4). Phase 4 adds the scene
+# section (step rate, gravity, ground material), which the sim app applies at start.
+asset:
+  # PhysxMimicJointAPI on gripper_{l,r}_joint{2,3,4}. Importer 3.10+ authors NewtonMimicAPI only,
+  # which PhysX ignores, so without this only one finger moves.
+  mimic:
+    # PhysX couples follower = -gearing * leader, so gearing = -multiplier. cyclo_lab's
+    # FFW_SG2.usd authors -1 for upstream's multiplier 1, which confirms the sign.
+    gearing_sign: -1.0
+    natural_frequency: 1500.0  # 1/s, cyclo_lab value
+    damping_ratio: 5.0  # dimensionless, cyclo_lab value
+
+  # The base mesh's lowest vertex is 5 mm above the ground (architecture 2.1), and the importer
+  # collides it as one convex hull, so the hull's floor sits 5 mm up. If that collider is closer
+  # to the ground than this, or touches it in the drop test, it is replaced by a box spanning the
+  # same footprint with its floor at this height.
+  base_collider:
+    min_clearance_m: 0.03
+
+  # Bound to the three wheel collision cylinders. Starting values from the plan, to be tuned in
+  # Phase 5 against test_swerve_drive.
+  wheel_material:
+    static_friction: 1.0
+    dynamic_friction: 0.9
+    restitution: 0.0
+
+  articulation:
+    solver_position_iterations: 32  # cyclo_lab value
+    solver_velocity_iterations: 1  # cyclo_lab value
+    self_collision: false  # no SRDF-derived filters yet (backlog item 5)
+
+  # Drop test run by import_robot.py on a throwaway stage: the robot is placed on a ground plane,
+  # held by drive_gains.yaml, and simulated; it must end on its three wheels with no base_link
+  # contact. Not part of the robot USD.
+  ground_check:
+    settle_s: 2.0  # simulated seconds
+    physics_hz: 200.0
+    contact_separation_m: 0.002  # a contact point closer than this counts as touching
