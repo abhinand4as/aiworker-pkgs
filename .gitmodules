@@ -1,0 +1,4 @@
+[submodule "workspace/src/ai_worker"]
+	path = workspace/src/ai_worker
+	url = https://github.com/ROBOTIS-GIT/ai_worker.git
+	branch = jazzy
