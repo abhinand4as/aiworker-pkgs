@@ -1,0 +1,6 @@
+# Merged after ffw_bringup's ffw_sg2_follower_ai_hardware_controller.yaml; values here win.
+# Every key below says why it differs from upstream.
+/**:
+  controller_manager:
+    ros__parameters:
+      use_sim_time: true   # upstream ships False for the real robot; Isaac owns /clock here
