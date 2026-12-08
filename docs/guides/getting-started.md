@@ -1,7 +1,7 @@
 # Getting started
 
-From a clean machine to a built workspace with the SG2 description rendering. Later phases extend
-this guide with the simulator, navigation and MoveIt demos.
+From a clean machine to the SG2 standing in Isaac Sim with its controllers running. Later phases
+extend this guide with sensors, navigation and MoveIt demos.
 
 ## Requirements
 
@@ -99,6 +99,27 @@ The first run starts Isaac headless (about 20 s) and ends with a drop test of th
 On failure the last lines name the log, `<key12>/import.log`. Details:
 [`ffw_isaac_bringup` README, "Robot USD"](../../workspace/src/ffw_isaac_bringup/README.md#robot-usd).
 
+## 7. Run the SG2 in Isaac Sim
+
+```bash
+source scripts/lib/env.sh       # in this terminal: Isaac must inherit system Jazzy + the overlay
+ros2 launch ffw_isaac_bringup bringup.launch.py world:=empty
+```
+
+Isaac opens with the SG2 on a flat ground (the robot USD is imported first if it is missing or
+stale), RViz shows the model, and after about 35 s:
+
+```bash
+ros2 control list_controllers   # in another sourced terminal: six controllers, all active
+ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.2}}'   # base drives forward
+```
+
+`headless:=true` runs without the Isaac window, `teleop:=true` adds a keyboard teleop. Never press
+Stop in the Isaac UI: it destroys the Controller Manager; stop the launch with Ctrl-C and start it
+again. Arguments: [`ffw_isaac_bringup` README](../../workspace/src/ffw_isaac_bringup/README.md#bringuplaunchpy).
+
+The control-backend gate (ADR-0001) runs as a test: `./scripts/dev.sh test-sim ffw_isaac_bringup`.
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -109,3 +130,8 @@ On failure the last lines name the log, `<key12>/import.log`. Details:
 | `import_robot`: `no Isaac Sim at ...` | set `ISAACSIM_PATH`, or source `scripts/lib/env.sh` |
 | `import_robot`: `Isaac import failed; see .../import.log` | search the log for `Traceback`; `drop test failed` lists what the robot did wrong |
 | `doctor`: submodule differs from recorded commit | `git submodule update --init` |
+| `sim.launch.py`: `only 6.2.x is supported` | point `ISAACSIM_PATH` at Isaac Sim 6.2.0 |
+| no `SIM READY`; `ROS2ControlManager setup failed` in the Isaac log | read the lines above it: `Failed to find root link` means the URDF pruning fix was not installed (`isaacsim.ros2.control` not 0.1.6?); a plugin load error means the terminal was not sourced with `env.sh` |
+| spawners time out waiting for `/controller_manager` | Isaac still loading (first start can take a minute), or it was started from an unsourced shell |
+| `swerve_drive_controller` fails to load | overlay not sourced in the launching terminal; `./scripts/dev.sh build` and re-source `env.sh` |
+| everything stopped after pressing Stop in Isaac | expected; restart the launch |

@@ -8,11 +8,12 @@ ROBOTIS's [`ai_worker`](https://github.com/ROBOTIS-GIT/ai_worker) packages are c
 as a git submodule. Everything Isaac-specific lives in this repository's own `ffw_isaac_*`
 packages, and the robot runs the same `ros2_control` controllers and YAML as the real one.
 
-> **Status: Phase 3 (robot USD).** `ai_worker` `6e9f531` (ffw 2.3.6) builds in the workspace,
-> `ffw_isaac_bringup` runs the SG2's upstream controllers against `mock_components`
-> (`robot.launch.py hardware:=mock`), and `ros2 run ffw_isaac_bringup import_robot` imports the SG2
-> into a cached USD for Isaac Sim 6.2.0. The Isaac app itself comes in Phase 4. See the
-> [implementation plan](docs/implementation-plan.md) for what comes next.
+> **Status: Phase 4 (Isaac app and control backend).** `ai_worker` `6e9f531` (ffw 2.3.6). The SG2
+> stands in Isaac Sim 6.2.0 with all six upstream controllers, `ffw_swerve_drive_controller`
+> included, running in Isaac's in-process Controller Manager
+> ([ADR-0001](docs/decisions/0001-control-backend.md)). `/cmd_vel` drives the base and the arms
+> follow trajectories. Sensors, the test arena, Nav2 and MoveIt come next; see the
+> [implementation plan](docs/implementation-plan.md).
 
 ## Requirements
 
@@ -31,15 +32,15 @@ git clone --recurse-submodules <repo-url> aiworker-pkgs && cd aiworker-pkgs
 ./scripts/dev.sh build
 source scripts/lib/env.sh   # Jazzy + overlay + ISAACSIM_PATH + Fast DDS; run Isaac from here
 ./scripts/dev.sh doctor
-ros2 launch ffw_isaac_bringup robot.launch.py hardware:=mock teleop:=true   # no simulator
-ros2 run ffw_isaac_bringup import_robot     # URDF -> USD for Isaac Sim (cached)
+ros2 launch ffw_isaac_bringup bringup.launch.py world:=empty teleop:=true   # Isaac Sim + RViz
+ros2 launch ffw_isaac_bringup bringup.launch.py hardware:=mock teleop:=true  # no simulator
 ```
 
 ## Packages
 
 | Package | Purpose | Status |
 |---|---|---|
-| [`ffw_isaac_bringup`](workspace/src/ffw_isaac_bringup/README.md) | Description variants, controller YAML merge, robot USD, Isaac app, launch | mock hardware (Phase 2) and robot USD (Phase 3) work; Isaac app in Phase 4-6 |
+| [`ffw_isaac_bringup`](workspace/src/ffw_isaac_bringup/README.md) | Description variants, controller YAML merge, robot USD, Isaac app, launch | Isaac app with controllers (Phase 4), robot USD, mock hardware work; sensors in Phase 6 |
 | `ffw_isaac_navigation` | slam_toolbox, AMCL, Nav2 (MPPI Omni) | planned (Phase 7) |
 | `ffw_isaac_moveit_config` | MoveIt 2 configuration and launch | planned (Phase 8) |
 
@@ -55,6 +56,7 @@ See [`scripts/README.md`](scripts/README.md).
 ## Documentation
 
 - [Getting started](docs/guides/getting-started.md)
+- [Decisions (ADRs)](docs/decisions/README.md)
 - [Moving to a new ai_worker commit](docs/guides/upstream-sync.md)
 - [Architecture](docs/architecture.md)
 - [Implementation plan](docs/implementation-plan.md)

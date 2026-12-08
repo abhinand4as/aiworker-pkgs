@@ -35,8 +35,12 @@ groups:
     damping: 100.0  # N*s/m
   arm_dy80:
     joints: "arm_[lr]_joint[12]"
-    stiffness: 600.0
-    damping: 30.0
+    # cyclo_lab's 600/30 left arm_l_joint2 (gravity-loaded shoulder) 0.0263 rad below a JTC
+    # target (Phase 4 gate G6, limit 0.02): a spring with no integral term sags by load/k.
+    # 1500 cuts the sag by 600/1500: measured 0.0110 rad (gate, 2026-12-08). Damping scaled by
+    # sqrt(1500/600) to keep the damping ratio.
+    stiffness: 1500.0
+    damping: 50.0
     max_force: 61.4
   arm_dy70:
     joints: "arm_[lr]_joint[3-6]"

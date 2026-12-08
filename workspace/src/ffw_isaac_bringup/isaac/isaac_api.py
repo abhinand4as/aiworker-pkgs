@@ -43,6 +43,19 @@ PHYSICS_SCOPE = "Physics"
 # (isaacsim/ros2/control/ros2_control_manager.py).
 SOURCE_URDF_KEY = "isaac:sourceUrdf"
 
+# ROS 2 extensions the sim app needs, in enable order. verified on Isaac Sim 6.2.0:
+# isaacsim.ros2.core 1.11.2 (rcl context; keeps a sourced system Jazzy), isaacsim.ros2.bridge
+# 5.1.4 (ROS2PublishClock), isaacsim.ros2.nodes 1.22.9 (registers the ROS2ControlManager node),
+# isaacsim.ros2.control 0.1.6 (in-process controller_manager + IsaacSimSystem hardware plugin).
+EXT_ROS2_CORE = "isaacsim.ros2.core"
+EXT_ROS2_BRIDGE = "isaacsim.ros2.bridge"
+EXT_ROS2_NODES = "isaacsim.ros2.nodes"
+EXT_ROS2_CONTROL = "isaacsim.ros2.control"
+SIM_EXTENSIONS = (EXT_ROS2_CORE, EXT_ROS2_BRIDGE, EXT_ROS2_NODES, EXT_ROS2_CONTROL)
+
+# 6.2 known issue: camera gizmos can block RTX sensor rendering; the release notes' workaround.
+CAMERA_GIZMO_SETTING = "--/persistent/app/viewport/Viewport0/scene/cameras/visible=false"
+
 
 def enable_extensions(ext_ids: tuple[str, ...]) -> None:
     import omni.kit.app
@@ -61,6 +74,201 @@ def extension_version(ext_id: str) -> str:
     if not full:
         raise RuntimeError(f"Isaac extension {ext_id} is not enabled")
     return full.rsplit("-", 1)[-1]
+
+
+def load_ros2_control_backend() -> None:
+    """Load isaacsim.ros2.control's C++ backend now rather than on the first Play.
+
+    Loading it is what prepends Isaac's bundled prefixes to AMENT_PREFIX_PATH (below), so it must
+    happen before prefer_sourced_ros(). `bindings._isaacsim_ros2_control.is_ready()` loads it, as
+    Isaac's ros2_control_smoke_test.py relies on. verified on Isaac Sim 6.2.0.
+    """
+    from isaacsim.ros2.control.bindings import _isaacsim_ros2_control as backend
+
+    if not backend.is_ready():
+        raise RuntimeError(
+            "isaacsim.ros2.control backend did not load: is system Jazzy sourced (ROS_DISTRO)?"
+        )
+
+
+# Prefixes isaacsim.ros2.control prepends (with setenv, at backend load) to AMENT_PREFIX_PATH
+# and LD_LIBRARY_PATH. verified on Isaac Sim 6.2.0 (0.1.6): <ext>/jazzy for its IsaacSimSystem
+# plugin and isaacsim.ros2.core's <ext>/jazzy, which also registers its own builds of
+# joint_state_broadcaster, joint_trajectory_controller and the URDF parser plugins.
+BUNDLED_ROS_EXTENSIONS = (EXT_ROS2_CONTROL, EXT_ROS2_CORE)
+
+
+def prefer_sourced_ros() -> list[str]:
+    """Move Isaac's bundled ROS prefixes behind the sourced ones; return the moved entries.
+
+    With Isaac's order, pluginlib loads the bundled joint_state_broadcaster and JTC next to the
+    system controller_manager, and the bundled sdformat URDF plugin, whose libtinyxml2.so.9 is
+    not on the loader path (glibc reads LD_LIBRARY_PATH once, at start), so the manager fails to
+    parse the URDF. Behind the sourced prefixes, Isaac's prefix still provides what only it has
+    (the IsaacSimSystem plugin) and every controller is the system or overlay build that mock
+    tests and the real robot run. Measured on Isaac Sim 6.2.0 (plan Phase 4 spike).
+    """
+    import ctypes
+
+    libc = ctypes.CDLL(None)
+    libc.getenv.restype = ctypes.c_char_p
+    libc.setenv.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int)
+    moved: list[str] = []
+    for key in ("AMENT_PREFIX_PATH", "LD_LIBRARY_PATH"):
+        raw = libc.getenv(key.encode())
+        entries = (raw or b"").decode().split(":")
+        bundled = [e for e in entries if any(f"/{x}/" in e + "/" for x in BUNDLED_ROS_EXTENSIONS)]
+        if not bundled:
+            continue
+        value = ":".join([e for e in entries if e not in bundled] + bundled)
+        if libc.setenv(key.encode(), value.encode(), 1) != 0:
+            raise RuntimeError(f"setenv {key} failed")
+        import os
+
+        os.environ[key] = value
+        moved += bundled
+    return moved
+
+
+def open_world(path: str):
+    """Open a world USD as the stage. isaacsim.core.experimental.utils.stage.open_stage returns
+    (ok, stage). verified on Isaac Sim 6.2.0."""
+    import isaacsim.core.experimental.utils.stage as stage_utils
+
+    ok, stage = stage_utils.open_stage(path)
+    if not ok or stage is None:
+        raise RuntimeError(f"could not open world {path}")
+    return stage
+
+
+def add_reference(stage, usd_path: str, prim_path: str):
+    prim = stage.DefinePrim(prim_path, "Xform")
+    prim.GetReferences().AddReference(usd_path)
+    return prim
+
+
+def author_physics_scene(stage, path: str, hz: float, gravity_mps2: list[float]) -> None:
+    """A UsdPhysics scene with PhysX step rate; SimulationManager picks it up afterwards."""
+    from pxr import Gf, PhysxSchema, UsdPhysics
+
+    g = Gf.Vec3f(*gravity_mps2)
+    scene = UsdPhysics.Scene.Define(stage, path)
+    scene.CreateGravityDirectionAttr(g.GetNormalized() if g.GetLength() > 0 else Gf.Vec3f(0, 0, -1))
+    scene.CreateGravityMagnitudeAttr(g.GetLength())
+    PhysxSchema.PhysxSceneAPI.Apply(scene.GetPrim()).CreateTimeStepsPerSecondAttr(int(round(hz)))
+
+
+def setup_simulation(hz: float, device: str) -> None:
+    """SimulationManager.setup_simulation(dt, device), as Isaac's ros2_control examples do.
+    verified on Isaac Sim 6.2.0."""
+    from isaacsim.core.simulation_manager import SimulationManager
+
+    SimulationManager.setup_simulation(dt=1.0 / hz, device=device)
+
+
+def bind_physics_material(stage, collider_path: str, material_path: str, cfg: dict) -> None:
+    """Rigid-body material on a collider, bound with the physics purpose."""
+    from pxr import UsdPhysics, UsdShade
+
+    material = UsdShade.Material.Define(stage, material_path)
+    api = UsdPhysics.MaterialAPI.Apply(material.GetPrim())
+    api.CreateStaticFrictionAttr(cfg["static_friction"])
+    api.CreateDynamicFrictionAttr(cfg["dynamic_friction"])
+    api.CreateRestitutionAttr(cfg["restitution"])
+    collider = stage.GetPrimAtPath(collider_path)
+    if not collider or not collider.HasAPI(UsdPhysics.CollisionAPI):
+        raise RuntimeError(f"world has no collider at {collider_path}")
+    UsdShade.MaterialBindingAPI.Apply(collider).Bind(
+        material, UsdShade.Tokens.weakerThanDescendants, "physics"
+    )
+
+
+def set_root_pose(prim, x: float, y: float, z: float, yaw_rad: float) -> None:
+    import math
+
+    from pxr import Gf, UsdGeom
+
+    xf = UsdGeom.Xformable(prim)
+    xf.ClearXformOpOrder()
+    xf.AddTranslateOp().Set(Gf.Vec3d(x, y, z))
+    xf.AddRotateZOp().Set(math.degrees(yaw_rad))
+
+
+def set_drive(joint, linear: bool, drive) -> None:
+    """Write gains.UsdDrive values (already in USD units) onto the joint's existing DriveAPI."""
+    from pxr import UsdPhysics
+
+    token = "linear" if linear else "angular"
+    if not joint.HasAPI(UsdPhysics.DriveAPI, token):
+        raise RuntimeError(f"{joint.GetPath()} has no {token} DriveAPI")
+    api = UsdPhysics.DriveAPI.Get(joint, token)
+    api.GetStiffnessAttr().Set(drive.stiffness)
+    api.GetDampingAttr().Set(drive.damping)
+    if drive.max_force is not None:
+        api.GetMaxForceAttr().Set(drive.max_force)
+    if drive.max_velocity is not None:
+        from pxr import PhysxSchema
+
+        PhysxSchema.PhysxJointAPI.Apply(joint).CreateMaxJointVelocityAttr(drive.max_velocity)
+
+
+def set_joint_position(joint, linear: bool, value: float) -> None:
+    """Initial joint position (rad or m) as PhysX joint state plus a matching drive target, so
+    a position drive does not pull the joint back to 0 before a controller takes over."""
+    import math
+
+    from pxr import PhysxSchema, UsdPhysics
+
+    token = "linear" if linear else "angular"
+    usd_value = value if linear else math.degrees(value)
+    PhysxSchema.JointStateAPI.Apply(joint, token).CreatePositionAttr(usd_value)
+    if joint.HasAPI(UsdPhysics.DriveAPI, token):
+        UsdPhysics.DriveAPI.Get(joint, token).GetTargetPositionAttr().Set(usd_value)
+
+
+def play() -> None:
+    import isaacsim.core.experimental.utils.app as app_utils
+
+    app_utils.play()
+
+
+def stop() -> None:
+    import isaacsim.core.experimental.utils.app as app_utils
+
+    app_utils.stop()
+
+
+class GroundTruth:
+    """World pose of the articulation root as PhysX has it, through the physics tensor API.
+
+    The debug ground truth for the Phase 4 gate (USD transforms are not written back while
+    simulating); Phase 5 replaces it with a gt_odom graph. The same calls as the import drop test.
+    verified on Isaac Sim 6.2.0.
+    """
+
+    def __init__(self, root_link_path: str) -> None:
+        self._path = root_link_path
+        self._view = None
+        self._art = None
+
+    def pose(self) -> tuple[float, float, float, float] | None:
+        """(x, y, z, yaw) in m and rad, or None until physics has started."""
+        import math
+
+        import omni.physics.tensors as tensors
+        import omni.usd
+
+        if self._art is None:
+            self._view = tensors.create_simulation_view(
+                "numpy", omni.usd.get_context().get_stage_id()
+            )
+            self._art = self._view.create_articulation_view(self._path)
+            if self._art is None or self._art.count == 0:
+                self._art = None
+                return None
+        x, y, z, qx, qy, qz, qw = (float(v) for v in self._art.get_root_transforms()[0])
+        yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
+        return (x, y, z, yaw)
 
 
 def check_robot_type(robot_type: str) -> None:

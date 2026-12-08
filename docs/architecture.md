@@ -112,18 +112,20 @@ rate. Compared with exchanging `JointState` messages with an external `ros2_cont
 - control and physics are **synchronous**: no command latency, no drift when the sim runs slower
   than real time (RTF < 1);
 - it reads the **same controller YAML** a real robot's `ros2_control_node` would get;
-- command interfaces are **inferred from the USD drives**: stiffness > 0 gives `position`, damping
-  only gives `velocity`, neither gives `effort`, no drive gives state only. That maps directly onto
-  the SG2 (steering and arms position, wheels velocity);
+- the hardware interface is **synthesised from the USD stage**: every joint with a drive offers
+  `position`, `velocity` and `effort` commands (the claimed one is selected at activation, with the
+  authored gains for that mode), mimic followers offer state only. The gains must suit each
+  controller's interface (stiffness > 0 for `position`, damping only for `velocity`), which maps
+  onto the SG2 (steering and arms position, wheels velocity). Verified on 6.2.0 (Phase 4, G2);
 - PhysX mimic followers are reported in `/joint_states` and are not separately commandable, which
   is exactly the gripper's contract;
 - the `ros2 control` CLI works against it (`/controller_manager`).
 
-The one thing the documentation does not state is whether **third-party pluginlib controllers**
-from a sourced workspace load; it only shows `ros2_controllers` types. Our base depends on
-`ffw_swerve_drive_controller`, so this is verified first, as a go/no-go gate (plan Phase 4,
-ADR-0001). If it fails, Appendix A (topic-based `ros2_control_node`) is the fallback; everything
-above the controller layer (Nav2, MoveIt, launch, tests) is identical either way.
+The documentation did not say whether **third-party pluginlib controllers** from a sourced
+workspace load; it only shows `ros2_controllers` types. The Phase 4 gate settled it:
+`ffw_swerve_drive_controller` loads and drives the base
+([ADR-0001](decisions/0001-control-backend.md)), after two workarounds for Isaac 6.2.0 described
+in 7.1.5. Appendix A (topic-based `ros2_control_node`) stays documented as the fallback.
 
 ---
 
@@ -390,7 +392,9 @@ ffw_isaac_bringup/
 │   ├── sensors_spec.py           lidar/IMU/camera specs, validated against URDF links
 │   ├── usd_cache.py              cache key (sha256 of import URDF + meshes + importer version +
 │   │                             import script + physics.yaml asset section), layout, manifest
-│   └── robot_usd.py              ROS side of the import: cache lookup, runs isaac/import_robot.py
+│   ├── robot_usd.py              ROS side of the import: cache lookup, runs isaac/import_robot.py
+│   ├── spawn.py                  spawn.yaml: base pose and initial joints per world, validated
+│   └── urdf_tree.py              corrected URDF pruning installed into isaacsim.ros2.control
 ├── isaac/                        runs ONLY inside $ISAACSIM_PATH/python.sh
 │   ├── sim_app.py                entry point: SimulationApp, stage, robot, graphs, loop
 │   ├── import_robot.py           URDF -> USD, post-import fixes (mimic, colliders, materials)
@@ -436,7 +440,8 @@ ffw_isaac_bringup/
   `physx`, and holds every fix as an override, so the importer's files are never edited.
   The importer does **not** write `isaac:sourceUrdf`, and the Controller Manager reads that key
   from the stage's root layer only (as a sensor/hardware overlay): we write it on `ffw_sg2.usd`
-  for when that file is opened as the stage, and the sim app passes `urdfPath` explicitly.
+  for when that file is opened as the stage. The sim app leaves `urdfPath` empty: the overlay
+  only splices `<sensor>` blocks, which the SG2 does not use (7.1.5).
 - Post-import fixes, each checked after authoring and recorded in `manifest.json`
   (plan Phase 3; `isaac/import_robot.py` has the exploration notes):
   1. **Mimic joints**: 6.x imports author `NewtonMimicAPI` only. For PhysX, author
@@ -471,15 +476,19 @@ Standalone `SimulationApp`, launched by `sim.launch.py` via `ExecuteProcess`
 
 1. Create `SimulationApp` (headless or GUI). Pass
    `--/persistent/app/viewport/Viewport0/scene/cameras/visible=false` (6.2 known issue: camera
-   gizmos can block RTX sensor rendering). Enable the ROS 2 bridge and `isaacsim.ros2.control`
-   extensions (exact ids verified at start).
+   gizmos can block RTX sensor rendering). Enable `isaacsim.ros2.{core,bridge,nodes,control}`,
+   check node type ids, load the Controller Manager backend and move Isaac's bundled ROS
+   prefixes behind the sourced ones; install the URDF pruning fix (7.1.5).
 2. Open the world; set the physics scene from `physics.yaml` (start: 200 Hz, 32/1 iterations).
 3. Reference the robot USD at `/World/ffw_sg2`; set spawn pose and initial joint positions;
    apply drive gains.
 4. Author sensors (7.1.3); build the clock / IMU / ground-truth graphs (7.1.4).
 5. Set up the `ROS2ControlManager` (7.1.5) with the merged controller YAML.
-6. Play; step with `simulation_app.update()`; log `SIM READY` once the Controller Manager answers;
-   exit cleanly on SIGINT/SIGTERM so launch tears everything down.
+6. Play; step with `simulation_app.update()`; log `SIM READY` once the manager node reports
+   itself configured (an in-process rclpy client cannot reach the manager with system rclpy;
+   external clients can); write `sim_status.json` (sim time, PhysX base pose, loaded controller
+   libraries); exit cleanly on SIGINT/SIGTERM. `python.sh` does not `exec`, so the app also asks
+   for SIGTERM when its bash parent dies, and never outlives its launch.
 
 All Isaac calls go through `isaac_api.py`; OmniGraph node type ids live in `node_types.py` and are
 checked against the registry at start-up (unknown id -> fail with near matches). Isaac moves nodes
@@ -518,7 +527,7 @@ All graphs are built in Python with `og.Controller.edit`, so they are reviewable
 |---|---|---|
 | `targetPrim` | articulation root of `/World/ffw_sg2` | one manager per articulation |
 | `controllerConfig` | merged per-run YAML (6.2) | upstream controllers + our overlay |
-| `urdfPath` | `""` initially (falls back to `isaac:sourceUrdf`) | overlay only contributes `<sensor>` blocks and extra hardware params; we need neither yet |
+| `urdfPath` | `""` (the fallback, `isaac:sourceUrdf` on the stage's root layer, is the world's: unset) | overlay only contributes `<sensor>` blocks and extra hardware params; we need neither |
 | `namespace` | `""` | upstream topics are global |
 | `publishRobotDescription` | `false` | invariant 6: RSP owns `/robot_description` |
 | `useSimTime` | `true` | invariant 1 |
@@ -527,9 +536,23 @@ The manager is created on the first physics tick after Play. Controllers are loa
 from ROS by spawners (7.1.6), as on the real robot. A setup error is latched until Stop/Play, which
 in our launch means restarting.
 
-Upstream YAML keys every section with `/**:`. Whether the in-process manager's node name matches
-that wildcard is checked in the Phase 4 gate; if not, `controllers.merge()` rewrites the keys to
-the manager's fully qualified node names.
+Upstream YAML keys every section with `/**:`; the manager gets the file as `--params-file`, and
+the wildcard applies (gate G3), so `controllers.merge()` keeps the keys as upstream wrote them.
+
+Two workarounds for Isaac 6.2.0 (`isaacsim.ros2.control` 0.1.6), both measured in the Phase 4
+spike and both in `isaac/` ([ADR-0001](decisions/0001-control-backend.md)):
+
+- **Prefix order.** Loading the backend prepends Isaac's bundled `isaacsim.ros2.{control,core}/jazzy`
+  to `AMENT_PREFIX_PATH`. pluginlib then loads Isaac's builds of the broadcaster and JTC next to
+  the system manager, and its sdformat URDF plugin, which cannot load (`libtinyxml2.so.9`), so no
+  URDF parses. `isaac_api.prefer_sourced_ros()` moves those prefixes last after loading the
+  backend; the `IsaacSimSystem` plugin, only in Isaac's prefix, is still found.
+- **URDF pruning.** `urdf_synth._prune_to_control_tree` drops the fixed joints mounting the
+  grippers, leaving three roots. `control.install_urdf_prune_fix()` swaps in
+  `ffw_isaac_bringup/urdf_tree.py` for exactly version 0.1.6.
+
+Mimic followers carry `PhysxMimicJointAPI` and the importer's zero-gain drive; `IsaacSimSystem`
+warns that they have no position drive, and they track their leader through PhysX anyway (G7).
 
 #### 7.1.6 Launch sequence
 
@@ -559,7 +582,7 @@ Launch arguments (entry point `bringup.launch.py`):
 
 | Arg | Default | Meaning |
 |---|---|---|
-| `world` | `test_arena` | name in `worlds/` or absolute USD path |
+| `world` | `empty` (`test_arena` once Phase 6 adds it) | name in `worlds/` or absolute USD path |
 | `headless` | `false` | Isaac without UI (RTX sensors still render) |
 | `rviz` | `true` | RViz with `bringup.rviz` |
 | `cameras` | `false` | create camera sensors and publishers |
@@ -567,6 +590,9 @@ Launch arguments (entry point `bringup.launch.py`):
 | `regenerate_usd` | `auto` | `auto`, `always`, `never` |
 | `teleop` | `false` | `teleop_twist_keyboard` in an xterm for `/cmd_vel` |
 | `spawn_x/y/yaw` | from `spawn.yaml` | base pose override |
+| `robot_usd` | `""` | another robot USD, diagnosis only |
+| `allow_untested_isaac` | `false` | start an Isaac other than 6.2.x |
+| `run_dir` | `""` | per-run directory (controllers YAML, `sim_status.json`) |
 
 ### 7.2 `ffw_isaac_navigation`
 
@@ -668,7 +694,7 @@ base_link ──(RSP)──► lift_link, lidar_{l,r}_link, imu_link, wheels, ar
 
 ### 8.3 Control
 
-| Joint set | USD drive (from `drive_gains.yaml`) | Inferred command | Controller |
+| Joint set | USD drive (from `drive_gains.yaml`) | Claimed command (Isaac offers all three) | Controller |
 |---|---|---|---|
 | `arm_{l,r}_joint1..7`, `gripper_{l,r}_joint1` | stiffness > 0 | position | `arm_{l,r}_controller` |
 | `head_joint{1,2}` | stiffness > 0 | position | `head_controller` |

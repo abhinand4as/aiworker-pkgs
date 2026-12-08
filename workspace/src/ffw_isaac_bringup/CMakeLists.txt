@@ -9,7 +9,7 @@ find_package(ament_cmake_python REQUIRED)
 ament_python_install_package(${PROJECT_NAME})
 
 # isaac/ runs under $ISAACSIM_PATH/python.sh, so it ships as data, not as a Python package.
-install(DIRECTORY launch config isaac DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch config isaac worlds DESTINATION share/${PROJECT_NAME})
 install(PROGRAMS scripts/import_robot scripts/wait_for_sim.py DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
@@ -22,7 +22,7 @@ if(BUILD_TESTING)
 
   # Tier 1: pure Python contract tests.
   foreach(_t description_variants controller_contract controllers_merge launch_args
-      gains_units gains_interfaces usd_cache)
+      gains_units gains_interfaces usd_cache spawn urdf_tree)
     ament_add_pytest_test(test_${_t} test/test_${_t}.py ENV ${_env} TIMEOUT 120)
   endforeach()
 
@@ -31,6 +31,11 @@ if(BUILD_TESTING)
     add_launch_test(test/test_${_t}.launch.py TARGET test_${_t} TIMEOUT 180 ENV ${_env})
     set_tests_properties(test_${_t} PROPERTIES LABELS mock RESOURCE_LOCK ros_graph)
   endforeach()
+
+  # Tier 3: Isaac Sim 6.2.0 + GPU, local only (dev.sh test-sim). One Isaac at a time.
+  add_launch_test(test/test_control_gate.launch.py TARGET test_control_gate TIMEOUT 400 ENV ${_env})
+  set_tests_properties(test_control_gate PROPERTIES
+    LABELS simulator RESOURCE_LOCK "isaac_sim;ros_graph" COST 50)
 
   aiw_add_lint_tests()
 endif()

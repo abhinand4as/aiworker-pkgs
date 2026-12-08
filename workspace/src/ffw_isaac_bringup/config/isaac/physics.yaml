@@ -2,8 +2,8 @@
 #
 # `asset` is baked into the robot USD by isaac/import_robot.py and is part of the USD cache key
 # (ffw_isaac_bringup/usd_cache.py): changing anything under it re-imports the robot on the next
-# `ros2 run ffw_isaac_bringup import_robot` (or launch, from Phase 4). Phase 4 adds the scene
-# section (step rate, gravity, ground material), which the sim app applies at start.
+# `ros2 run ffw_isaac_bringup import_robot` (or launch). `scene` is applied by isaac/sim_app.py at
+# start and is not part of the key: changing it never re-imports the robot.
 asset:
   # PhysxMimicJointAPI on gripper_{l,r}_joint{2,3,4}. Importer 3.10+ authors NewtonMimicAPI only,
   # which PhysX ignores, so without this only one finger moves.
@@ -40,3 +40,18 @@ asset:
     settle_s: 2.0  # simulated seconds
     physics_hz: 200.0
     contact_separation_m: 0.002  # a contact point closer than this counts as touching
+
+# Applied by isaac/sim_app.py to the world at start (architecture 7.1.2, 9).
+scene:
+  # The Controller Manager runs every Nth physics step: upstream's update_rate 100 Hz needs a
+  # physics rate that is a multiple of it, and it is clamped to the physics rate otherwise.
+  physics_hz: 200.0
+  gravity_mps2: [0.0, 0.0, -9.81]
+  # CPU PhysX, as Isaac's ros2_control examples run; one articulation needs no GPU dynamics.
+  device: cpu
+  # Bound to the world's ground collider (worlds/*.usda: /World/Ground). The wheels carry their
+  # own material (asset.wheel_material); PhysX combines the two (average by default).
+  ground_material:
+    static_friction: 1.0
+    dynamic_friction: 0.9
+    restitution: 0.0

@@ -15,9 +15,13 @@ without a simulator. It adapts upstream `ai_worker` at launch time and never edi
   6.2.0 with the fixes PhysX needs, cached by content (`usd_cache`). `gains` resolves
   [`config/isaac/drive_gains.yaml`](config/isaac/drive_gains.yaml) per joint and converts it to
   USD units.
+- `isaac/sim_app.py` runs the SG2 in Isaac Sim 6.2.0: world, robot, `/clock` and Isaac's
+  in-process Controller Manager (`isaacsim.ros2.control`), which runs upstream's controllers,
+  `ffw_swerve_drive_controller` included ([ADR-0001](../../../docs/decisions/0001-control-backend.md)).
 
-Status: Phase 3. `hardware:=mock` works end to end; `import_robot` produces the robot USD.
-`hardware:=isaac` waits for a simulator that Phase 4 adds (`sim.launch.py`).
+Status: Phase 4. `bringup.launch.py world:=empty` stands the SG2 up in Isaac with all six
+controllers active; `hardware:=mock` runs the same controllers without a simulator. Sensors
+(Phase 6) and the test arena are not there yet.
 
 ## Data flow
 
@@ -29,6 +33,9 @@ flowchart LR
   DESC -- "/robot_description" --> RSP["robot_state_publisher"]
   RSP -- "/robot_description" --> CM
   MERGE -- "run-dir controllers.yaml" --> CM["controller_manager<br/>(mock: ros2_control_node,<br/>isaac: inside Isaac)"]
+  USD["robot USD + drive_gains.yaml"] --> PHYS["PhysX articulation<br/>(sim_app.py)"]
+  CM <-- "read/write every 2nd physics step" --> PHYS
+  PHYS -- "/clock" --> SP
   SP["spawners"] -- "load/activate" --> CM
   CM -- "/joint_states" --> RSP
   TEL["teleop / Nav2"] -- "/cmd_vel" --> CM
@@ -53,8 +60,46 @@ flowchart LR
 
 | File | Starts |
 |---|---|
+| `bringup.launch.py` | the entry point: `sim.launch.py` + `robot.launch.py` (`hardware:=mock`: robot only) |
+| `sim.launch.py` | Isaac Sim with the SG2, `/clock` and the in-process Controller Manager |
 | `robot.launch.py` | robot_state_publisher, spawners, `dual_laser_merger`, RViz, teleop; `ros2_control_node` with `hardware:=mock` |
 | `rviz.launch.py` | RViz with `config/rviz/bringup.rviz` (fixed frame `odom`) |
+
+### `bringup.launch.py`
+
+| Arg | Default | Meaning |
+|---|---|---|
+| `world` | `empty` | name in `worlds/` or a USD path (`test_arena` arrives in Phase 6) |
+| `headless` | `false` | Isaac without UI |
+| `rviz` | `true` | start RViz |
+| `cameras` | `false` | camera sensors; accepted, no effect until Phase 6 |
+| `hardware` | `isaac` | `isaac`: Isaac hosts the controllers; `mock`: no simulator (`robot.launch.py hardware:=mock`) |
+| `regenerate_usd` | `auto` | `auto`: re-import the robot USD when stale; `always`; `never`: use the cached one |
+| `teleop` | `false` | `teleop_twist_keyboard` in an xterm, publishing `/cmd_vel` |
+| `robot_usd` | `` | another robot USD (e.g. cyclo_lab's `FFW_SG2.usd`), for diagnosis only, never tests or demos |
+| `spawn_x` | `` | base x in m; empty: `config/isaac/spawn.yaml` |
+| `spawn_y` | `` | base y in m; empty: `spawn.yaml` |
+| `spawn_yaw` | `` | base yaw in rad; empty: `spawn.yaml` |
+| `allow_untested_isaac` | `false` | start an Isaac other than 6.2.x |
+| `run_dir` | `` | where this run's `controllers.yaml` and `sim_status.json` go; empty: a new dir under `$XDG_RUNTIME_DIR/aiw` |
+
+### `sim.launch.py`
+
+| Arg | Default | Meaning |
+|---|---|---|
+| `world` | `empty` | as above |
+| `headless` | `false` | as above |
+| `cameras` | `false` | as above |
+| `regenerate_usd` | `auto` | as above |
+| `robot_usd` | `` | as above |
+| `spawn_x` | `` | as above |
+| `spawn_y` | `` | as above |
+| `spawn_yaw` | `` | as above |
+| `allow_untested_isaac` | `false` | as above |
+| `run_dir` | `` | as above |
+
+Everything is resolved before Isaac starts, and bad input fails the launch with a message: world,
+`spawn.yaml`, Isaac version, robot USD (imported if stale). When Isaac exits, the launch shuts down.
 
 ### `robot.launch.py`
 
@@ -83,7 +128,8 @@ to `for_rsp()` (`test_rsp_and_mock_share_geometry`).
 
 | Topic | Type | Publisher |
 |---|---|---|
-| `/robot_description` | `std_msgs/String` | robot_state_publisher |
+| `/clock` | `rosgraph_msgs/Clock` | Isaac (`clock` graph); nothing else |
+| `/robot_description` | `std_msgs/String` | robot_state_publisher (the in-process manager publishes none) |
 | `/joint_states` | `sensor_msgs/JointState` | `joint_state_broadcaster` |
 | `/cmd_vel` | `geometry_msgs/Twist` | teleop (subscriber: `swerve_drive_controller`) |
 | `/odom` | `nav_msgs/Odometry` | `swerve_drive_controller` (also TF `odom -> base_link`) |
@@ -93,10 +139,43 @@ to `for_rsp()` (`test_rsp_and_mock_share_geometry`).
 ## Running
 
 ```bash
-source scripts/lib/env.sh
-ros2 launch ffw_isaac_bringup robot.launch.py hardware:=mock teleop:=true
-ros2 control list_controllers      # six controllers, all active
+source scripts/lib/env.sh             # system Jazzy + overlay: Isaac must inherit both
+ros2 launch ffw_isaac_bringup bringup.launch.py world:=empty
+ros2 control list_controllers         # six controllers, all active (about 35 s after start)
+ros2 launch ffw_isaac_bringup bringup.launch.py hardware:=mock teleop:=true   # no simulator
 ```
+
+Never press Stop in the Isaac UI: it destroys the Controller Manager. Restart the launch instead.
+
+## Isaac Sim app
+
+`sim.launch.py` runs `$ISAACSIM_PATH/python.sh isaac/sim_app.py`, which:
+
+1. enables `isaacsim.ros2.{core,bridge,nodes,control}` and checks every OmniGraph node type id in
+   `isaac/node_types.py` against Isaac's registry (unknown id -> fail with near matches);
+2. loads the Controller Manager backend and moves Isaac's bundled ROS prefixes
+   (`isaacsim.ros2.{control,core}/jazzy`) behind the sourced ones. Isaac prepends them, which made
+   pluginlib load Isaac's own builds of `joint_state_broadcaster` and the JTC next to the system
+   `controller_manager`, and its sdformat URDF plugin, whose `libtinyxml2.so.9` is not loadable,
+   so the manager could not parse any URDF. Behind ours, the prefix still provides the
+   `IsaacSimSystem` hardware plugin, and every controller is the system or overlay build;
+3. replaces `isaacsim.ros2.control` 0.1.6's URDF pruning with
+   [`urdf_tree.py`](ffw_isaac_bringup/urdf_tree.py): Isaac's drops the fixed joints that mount the
+   grippers on the wrists, and controller_manager then refuses a URDF with three roots;
+4. opens the world, authors the physics scene from `physics.yaml` `scene` (200 Hz), references the
+   robot USD at `/World/ffw_sg2`, applies the spawn pose and `drive_gains.yaml`;
+5. builds the `clock` graph and the `ros2_control` graph (`ROS2ControlManager`, merged controller
+   YAML, `publishRobotDescription: false`, `urdfPath` empty: it only adds `<sensor>` blocks, which
+   the SG2 does not use), presses Play and logs `SIM READY` once the manager is configured;
+6. writes `<run_dir>/sim_status.json` as it runs: sim time, the base pose PhysX reports (debug
+   ground truth until Phase 5's `gt_odom`) and the controller libraries it has loaded.
+
+`python.sh` starts Python as a child of bash without `exec`, so a signal from launch reaches bash
+only. sim_app.py asks the kernel for SIGTERM when bash dies; launch's "failed to terminate ...
+escalating to SIGTERM" on shutdown is that path, and Isaac then stops cleanly.
+
+All Isaac API names live in `isaac/isaac_api.py` and `isaac/node_types.py`, each verified on
+Isaac Sim 6.2.0.
 
 ## Robot USD
 
@@ -123,14 +202,15 @@ them re-imports. Fixes (architecture 7.1.1): PhysX mimic on the gripper follower
 replaced by a box 3 cm above the ground, wheel friction material, articulation solver settings,
 then a drop test that must leave the robot on three wheels with the gripper followers tracking.
 
-`robot_usd.resolve(robot_usd=<path>)` returns another USD instead (e.g. cyclo_lab's
-`FFW_SG2.usd`), for diagnosis only; Phase 4 exposes it as `sim.launch.py robot_usd:=`.
+`robot_usd:=<path>` loads another USD instead (e.g. cyclo_lab's `FFW_SG2.usd`), for diagnosis
+only.
 
 Drive gains ([`config/isaac/drive_gains.yaml`](config/isaac/drive_gains.yaml)) are per radian (per
-metre for `lift_joint`); `gains.py` converts to USD's per-degree units. They also select each
-joint's command interface in Isaac's Controller Manager: stiffness > 0 -> `position`, stiffness 0
-with damping -> `velocity`. The sim app applies them before Play (Phase 4); they are never baked
-into the USD.
+metre for `lift_joint`); `gains.py` converts to USD's per-degree units. The sim app applies them
+before Play; they are never baked into the USD. Isaac's Controller Manager offers `position`,
+`velocity` and `effort` on every driven joint and none on mimic followers (state only); the gains
+must suit the interface each controller claims: stiffness > 0 for `position`, stiffness 0 with
+damping for `velocity` (`test_gains_interfaces`; checked live by gate G2).
 
 ## Waiting for the simulator
 
@@ -150,8 +230,12 @@ into the USD.
 | `test_gains_interfaces` | 1 | gain class of every joint matches its controller's command interface and upstream's ros2_control; followers only for mimic joints |
 | `test_usd_cache` | 1 | key changes with URDF, mesh bytes, importer version, import script, physics asset section, and nothing else; layout; manifest and `current` |
 | `test_robot_mock_bringup` | 2, `mock` | all six controllers active within 30 s; never-spawned controllers absent |
+| `test_spawn` | 1 | shipped `spawn.yaml` loads for every world; overrides; malformed entries and non-controllable joints rejected |
+| `test_urdf_tree` | 1 | the replacement URDF pruning keeps fixed-mounted grippers (minimal tree and the SG2), drops stray components, otherwise leaves the URDF alone |
 | `test_swerve_mock` | 2, `mock` | `/cmd_vel` x and y move `/odom` and TF `odom -> base_link` |
+| `test_control_gate` | 3, `simulator` | the Phase 4 gate G1-G7 on `world:=empty`; prints and writes `gate_results.json` with the evidence |
 
 ```bash
-./scripts/dev.sh test ffw_isaac_bringup
+./scripts/dev.sh test ffw_isaac_bringup        # tiers 1-2
+./scripts/dev.sh test-sim ffw_isaac_bringup    # tier 3: Isaac Sim 6.2.0 + GPU, about 2 min
 ```

@@ -1,0 +1,12 @@
+# Where the SG2 starts in each world. Read by launch/sim.launch.py (validated by
+# ffw_isaac_bringup/spawn.py) and passed to isaac/sim_app.py; `spawn_x/y/yaw` launch arguments
+# override `base`.
+worlds:
+  empty:
+    # base_link pose in the world. Units: x, y, z in m; yaw in rad (about +z).
+    # z = 0: the import drop test settles base_link at 1e-5 m (wheels on the ground).
+    base: {x: 0.0, y: 0.0, z: 0.0, yaw: 0.0}
+    # Initial joint positions, rad (m for lift_joint). Upstream defines no home pose in the
+    # description, so every joint starts at the URDF zero; joints not listed start at 0. The
+    # drop test showed no ground contact at lift 0, so the lift is not raised.
+    joints: {}
