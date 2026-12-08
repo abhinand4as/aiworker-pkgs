@@ -400,6 +400,8 @@ navigation and MoveIt demos by following `docs/guides/getting-started.md` alone.
 6. `physics:=newton` experiment (A-13).
 7. Devcontainer mirroring grove-g1's.
 8. Scheduled CI job running `sync-upstream.sh` against `jazzy` and opening a PR when contract tests pass.
+9. ~~Rounded wheel colliders in `import_robot.py`~~ Done in Phase 5: sphere wheel colliders
+   (`physics.yaml` `wheel_collider`) removed the ~7 % rotation slip of the flat cylinders.
 
 ---
 

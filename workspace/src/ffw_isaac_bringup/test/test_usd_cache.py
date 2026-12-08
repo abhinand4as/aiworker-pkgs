@@ -109,9 +109,11 @@ def test_only_the_asset_section_of_physics_yaml_counts(tmp_path: Path) -> None:
 def test_shipped_physics_yaml_has_what_the_import_reads(pkg_src: Path) -> None:
     asset = usd_cache.physics_asset(pkg_src / "config" / "isaac" / "physics.yaml")
     assert asset["mimic"]["gearing_sign"] == -1.0
+    assert asset["wheel_collider"]["shape"] in ("cylinder", "sphere")
     assert set(asset) >= {
         "mimic",
         "base_collider",
+        "wheel_collider",
         "wheel_material",
         "articulation",
         "ground_check",

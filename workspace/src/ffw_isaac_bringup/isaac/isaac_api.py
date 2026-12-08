@@ -238,39 +238,6 @@ def stop() -> None:
     app_utils.stop()
 
 
-class GroundTruth:
-    """World pose of the articulation root as PhysX has it, through the physics tensor API.
-
-    The debug ground truth for the Phase 4 gate (USD transforms are not written back while
-    simulating); Phase 5 replaces it with a gt_odom graph. The same calls as the import drop test.
-    verified on Isaac Sim 6.2.0.
-    """
-
-    def __init__(self, root_link_path: str) -> None:
-        self._path = root_link_path
-        self._view = None
-        self._art = None
-
-    def pose(self) -> tuple[float, float, float, float] | None:
-        """(x, y, z, yaw) in m and rad, or None until physics has started."""
-        import math
-
-        import omni.physics.tensors as tensors
-        import omni.usd
-
-        if self._art is None:
-            self._view = tensors.create_simulation_view(
-                "numpy", omni.usd.get_context().get_stage_id()
-            )
-            self._art = self._view.create_articulation_view(self._path)
-            if self._art is None or self._art.count == 0:
-                self._art = None
-                return None
-        x, y, z, qx, qy, qz, qw = (float(v) for v in self._art.get_root_transforms()[0])
-        yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
-        return (x, y, z, yaw)
-
-
 def check_robot_type(robot_type: str) -> None:
     from usd.schema.isaac.robot_schema import Attributes, get_allowed_tokens
 

@@ -4,14 +4,14 @@ Started by launch/sim.launch.py as `$ISAACSIM_PATH/python.sh sim_app.py ...` fro
 system Jazzy and our overlay sourced (architecture 5), so the Controller Manager loads
 ffw_swerve_drive_controller from the overlay. Sequence (architecture 7.1.2): SimulationApp ->
 extensions and node-type check -> world + physics scene -> robot reference, spawn pose, drive
-gains -> clock and ros2_control graphs -> Play -> step until SIGINT/SIGTERM.
+gains -> clock, gt_odom and ros2_control graphs -> Play -> step until SIGINT/SIGTERM.
 
 What it deliberately does not do: command joints (only controllers do, invariant 2), publish TF
 or /robot_description, or start controllers (spawners do, from ROS).
 
 `--status-file` receives a JSON line set every STATUS_PERIOD_S of sim time: sim time, whether the
-manager is configured, the base pose as PhysX has it (debug ground truth for the Phase 4 gate)
-and which controller libraries the process has mapped (gate G1 evidence).
+manager is configured and which controller libraries the process has mapped (gate G1 evidence).
+Ground truth goes out on ROS instead (`gt_odom` graph, /isaac/ground_truth/odom).
 
 Never press Stop in the UI: it tears the Controller Manager down. Restart the launch instead.
 """
@@ -142,6 +142,8 @@ def run(args: argparse.Namespace, app, stop: dict) -> int:
     import yaml
     from isaacsim.core.simulation_manager import SimulationManager
 
+    from ffw_isaac_bringup import robot_spec as spec
+
     config = Path(args.config_dir)
     physics = yaml.safe_load((config / "physics.yaml").read_text())
     status = Status(args.status_file)
@@ -160,12 +162,9 @@ def run(args: argparse.Namespace, app, stop: dict) -> int:
     setup_world(args, physics)
     robot = setup_robot(args, config)
     graphs.build_clock()
+    graphs.build_gt_odom(str(robot.links[spec.BASE_LINK].GetPath()))
     control.build_control_graph(ROBOT_PRIM, str(Path(args.controllers).resolve()))
     app.update()
-
-    from ffw_isaac_bringup import robot_spec as spec
-
-    ground_truth = api.GroundTruth(str(robot.links[spec.BASE_LINK].GetPath()))
     log("never press Stop in the Isaac UI: it destroys the Controller Manager; restart the launch")
     api.play()
 
@@ -183,7 +182,7 @@ def run(args: argparse.Namespace, app, stop: dict) -> int:
         if t >= next_libraries:  # controllers load later, from the spawners
             status.data["libraries"] = mapped_libraries()
             next_libraries = t + LIBRARIES_PERIOD_S
-        status.write(t, base_pose=ground_truth.pose())
+        status.write(t)
     log(f"stopping ({'signal ' + stop['signal'] if stop['signal'] else 'app closed'})")
     status.write(SimulationManager.get_simulation_time(), force=True, ready=False)
     api.stop()

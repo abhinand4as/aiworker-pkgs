@@ -118,7 +118,9 @@ ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.2}}'   # b
 Stop in the Isaac UI: it destroys the Controller Manager; stop the launch with Ctrl-C and start it
 again. Arguments: [`ffw_isaac_bringup` README](../../workspace/src/ffw_isaac_bringup/README.md#bringuplaunchpy).
 
-The control-backend gate (ADR-0001) runs as a test: `./scripts/dev.sh test-sim ffw_isaac_bringup`.
+The control-backend gate (ADR-0001) and the driving and tracking suites run as tests:
+`./scripts/dev.sh test-sim ffw_isaac_bringup`. What the simulated robot publishes, how well it
+drives, tuning and troubleshooting: [isaac-sim.md](isaac-sim.md).
 
 ## Troubleshooting
 
