@@ -103,16 +103,22 @@ On failure the last lines name the log, `<key12>/import.log`. Details:
 
 ```bash
 source scripts/lib/env.sh       # in this terminal: Isaac must inherit system Jazzy + the overlay
-ros2 launch ffw_isaac_bringup bringup.launch.py world:=empty
+ros2 launch ffw_isaac_bringup bringup.launch.py teleop:=true
 ```
 
-Isaac opens with the SG2 on a flat ground (the robot USD is imported first if it is missing or
-stale), RViz shows the model, and after about 35 s:
+Isaac opens with the SG2 in the test arena (the robot USD is imported first if it is missing or
+stale), RViz shows the model and `/scan` outlining the walls, and after about 35 s:
 
 ```bash
 ros2 control list_controllers   # in another sourced terminal: six controllers, all active
 ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.2}}'   # base drives forward
 ```
+
+Drive with the keys in the teleop xterm (`u i o` / `j k l` / `m , .`; Shift for sideways). With
+RViz's fixed frame `odom`, the amber `/scan` keeps outlining the arena while the robot moves.
+`world:=empty` gives a bare ground plane; `spawn:=table` starts facing the table
+([worlds](../../workspace/src/ffw_isaac_bringup/worlds/README.md)). If `/scan` stays empty,
+check that `ros-jazzy-laser-filters` is installed (`./scripts/dev.sh doctor`).
 
 `headless:=true` runs without the Isaac window, `teleop:=true` adds a keyboard teleop. Never press
 Stop in the Isaac UI: it destroys the Controller Manager; stop the launch with Ctrl-C and start it

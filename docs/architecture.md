@@ -163,7 +163,7 @@ flowchart LR
   JSB -- "/joint_states" --> RSP
   JSB -- "/joint_states" --> MG
   SW -- "/odom, TF odom->base_link" --> NAV
-  G_LID -- "/scan_left, /scan_right" --> MRG
+  G_LID -- "/scan_left, /scan_right<br/>(full turn, cropped by laser_filters)" --> MRG
   MRG -- "/scan" --> SLAM & NAV
   G_IMU -- "/imu" --> ROS
   SLAM -- "TF map->odom, /map" --> NAV
@@ -276,7 +276,7 @@ package exists to own them.
   pinned to a SHA, imported into `workspace/src/deps/` (gitignored).
 - **apt extras** not declared by upstream's `package.xml` but needed:
   `ros-jazzy-realsense2-description` (the follower xacro includes `_d405.urdf.xacro`),
-  `ros-jazzy-dual-laser-merger`, `ros-jazzy-ros2-control`, `ros-jazzy-ros2-controllers`,
+  `ros-jazzy-dual-laser-merger`, `ros-jazzy-laser-filters` (270 deg crop, ADR-0002), `ros-jazzy-ros2-control`, `ros-jazzy-ros2-controllers`,
   `ros-jazzy-navigation2`, `ros-jazzy-nav2-bringup`, `ros-jazzy-slam-toolbox`, `ros-jazzy-moveit`,
   `ros-jazzy-teleop-twist-keyboard`, `python3-vcstool`, `pipx`, `clang-format`, `tmux`. ruff has no apt
   package on noble: `pipx install` at the version pinned in `scripts/lib/deps.sh`.
@@ -421,7 +421,7 @@ ffw_isaac_bringup/
 │   ├── empty.usda                ground plane + light (smoke tests)
 │   ├── test_arena.usda           ~12 x 10 m, walls, doorway, obstacles, table with objects
 │   └── README.md
-├── tools/build_test_arena.py     generates test_arena.usda with pxr (reproducible)
+├── tools/build_test_arena.py     generates test_arena.usda as text (CI regenerates and compares)
 ├── scripts/
 │   ├── import_robot              wrapper -> python.sh isaac/import_robot.py
 │   └── wait_for_sim.py           exits 0 once /clock advances and /controller_manager answers
@@ -500,9 +500,9 @@ between extensions across releases, and the documentation does not give every ty
 
 | Sensor | Isaac implementation | ROS topic / frame | Notes |
 |---|---|---|---|
-| Left/right 2D lidar | RTX Lidar, 2D rotary profile, prims under `lidar_l_link` / `lidar_r_link`; *ROS2 RTX Lidar Helper* `type=laser_scan` | `/scan_left` `lidar_l_link`, `/scan_right` `lidar_r_link` | 270 deg, 720 samples, 0.05-20 m, 10 Hz (`omni:sensor:tickRate`). Fallback: stock rotary 2D profile + angular crop in ROS |
+| Left/right 2D lidar | RTX Lidar, single-beam rotary profile scanning a full turn (`sensors_spec.py`), prims under `lidar_l_link` / `lidar_r_link`; *ROS2 RTX Lidar Helper* `type=laser_scan` on `/isaac/scan_{left,right}_full`; a `laser_filters` chain per lidar crops to 270 deg | `/scan_left` `lidar_l_link`, `/scan_right` `lidar_r_link` | 270 deg (721 beams at 0.375 deg), 0.05-20 m, 10 Hz (`omni:sensor:tickRate`), 0.01 m noise. Full turn + ROS crop because Isaac 6.2.0 publishes nothing from a partial rotary window ([ADR-0002](decisions/0002-lidar-fov-crop.md)) |
 | Merged scan | `dual_laser_merger` (ROS) | `/scan` in `base_link` | upstream Gazebo parameters |
-| IMU | Isaac IMU sensor on `imu_link` + *ROS2 Publish Imu* graph | `/imu` `imu_link` | stage in metres |
+| IMU | Isaac IMU sensor (`IsaacImuSensor`) under `imu_link` + *Isaac Read IMU* -> *ROS2 Publish Imu* graph | `/imu` `imu_link` | 200 Hz, gravity included; `imu_link` is massless, so it measures `base_link` at that offset |
 | Ground truth | *Isaac Compute Odometry* + *ROS2 Publish Odometry*, no TF | `/isaac/ground_truth/odom` | tests only |
 | Head RGB-D (opt-in) | camera on ZED Mini left optical frame + *ROS2 Camera Helper* | mirror real-robot topic names | `cameras:=true` |
 | Wrist RGB-D (opt-in) | cameras on D405 optical frames | mirror real-robot topic names | `cameras:=true` |
@@ -519,7 +519,7 @@ overlay URDF needs no `<sensor>` blocks.
 | `ros2_control` | playback tick | On Playback Tick -> ROS2ControlManager | controllers, `/joint_states`, `/odom`, TF `odom->base_link` |
 | `imu` | physics step | Isaac Read IMU -> ROS2 Publish Imu | `/imu` |
 | `gt_odom` | physics step | Isaac Compute Odometry -> ROS2 Publish Odometry | `/isaac/ground_truth/odom` |
-| lidar/camera | render | Isaac Create Render Product -> ROS2 RTX Lidar Helper / ROS2 Camera Helper | as above |
+| `lidar_left`, `lidar_right` | render (playback tick) | On Playback Tick -> Isaac Run One Simulation Frame -> Isaac Create Render Product -> ROS2 RTX Lidar Helper (as Isaac's own ROS 2 lidar menu builds it) | `/isaac/scan_{left,right}_full` |
 
 All graphs are built in Python with `og.Controller.edit`, so they are reviewable in diffs. Graphs
 ticked by *On Physics Step* must use the on-demand pipeline stage, or the node never fires
@@ -588,10 +588,11 @@ Launch arguments (entry point `bringup.launch.py`):
 
 | Arg | Default | Meaning |
 |---|---|---|
-| `world` | `empty` (`test_arena` once Phase 6 adds it) | name in `worlds/` or absolute USD path |
+| `world` | `test_arena` | name in `worlds/` (`test_arena`, `empty`), a USD path, or a URL (asset-server environments) |
+| `spawn` | `default` | preset in `spawn.yaml` for the world (`test_arena`: `default`, `table`) |
 | `headless` | `false` | Isaac without UI (RTX sensors still render) |
 | `rviz` | `true` | RViz with `bringup.rviz` |
-| `cameras` | `false` | create camera sensors and publishers |
+| `cameras` | `false` | camera sensors and publishers (accepted; not simulated until backlog 1) |
 | `hardware` | `isaac` | `isaac` (in-process control) or `mock` (no simulator; CI and quick checks) |
 | `regenerate_usd` | `auto` | `auto`, `always`, `never` |
 | `teleop` | `false` | `teleop_twist_keyboard` in an xterm for `/cmd_vel` |
@@ -682,7 +683,8 @@ gripper trajectories through it (`allow_partial_joints_goal: true` upstream). Mo
 | `/clock` | `rosgraph_msgs/Clock` | Isaac | all |
 | `/joint_states` | `sensor_msgs/JointState` | `joint_state_broadcaster` (in Isaac) | RSP, MoveIt |
 | `/robot_description` | `std_msgs/String` | RSP | RViz, MoveIt |
-| `/scan_left`, `/scan_right` | `sensor_msgs/LaserScan` | Isaac | `dual_laser_merger` |
+| `/isaac/scan_left_full`, `/isaac/scan_right_full` | `sensor_msgs/LaserScan` | Isaac (full turn) | the crop filters only |
+| `/scan_left`, `/scan_right` | `sensor_msgs/LaserScan` | `laser_filters` crop (270 deg) | `dual_laser_merger` |
 | `/scan` | `sensor_msgs/LaserScan` | `dual_laser_merger` | slam_toolbox, AMCL, costmaps |
 | `/imu` | `sensor_msgs/Imu` | Isaac | (future EKF) |
 | `/cmd_vel` | `geometry_msgs/Twist` | Nav2 velocity smoother / teleop | `swerve_drive_controller` |
@@ -744,7 +746,7 @@ base_link ──(RSP)──► lift_link, lidar_{l,r}_link, imu_link, wheels, ar
 
 | Tier | Needs | Label | Examples |
 |---|---|---|---|
-| 1. Static / unit | Python, xacro | (none) | `test_description_variants`, `test_controller_contract`, `test_controllers_merge`, `test_gains_units`, `test_gains_interfaces`, `test_sensors_spec`, `test_sim_time_everywhere`, `test_srdf_contract`, `test_launch_args` |
+| 1. Static / unit | Python, xacro | (none) | `test_description_variants`, `test_controller_contract`, `test_controllers_merge`, `test_gains_units`, `test_gains_interfaces`, `test_sensors_spec`, `test_worlds`, `test_sim_time_everywhere`, `test_srdf_contract`, `test_launch_args` |
 | 2. ROS graph, mock hardware | ROS 2, no GPU | `mock` | `test_robot_mock_bringup`, `test_swerve_mock`, `test_moveit_mock_execute` |
 | 3. Simulator | Isaac Sim 6.2 + GPU | `simulator` | `test_control_gate`, `test_sim_topics`, `test_gripper_mimic`, `test_swerve_drive`, `test_odom_drift`, `test_scan_pipeline`, `test_slam_map`, `test_navigate_to_pose`, `test_holonomic_goal`, `test_moveit_execute` |
 
@@ -781,7 +783,7 @@ Contract tests are the upstream-drift alarm:
 | R5 | Base collider 5 mm above ground drags | collider replacement; `test_swerve_drive` |
 | R6 | Steering joints revolute with +/-6 pi limits; continuous wheel joints | verify import limits and interface inference; swerve tests |
 | R7 | Angular gains per degree in USD vs per radian in sources | `gains.py` conversion + unit test |
-| R8 | 270 deg RTX 2D lidar profile authoring | fallback to stock 2D profile + angular crop |
+| R8 | 270 deg RTX 2D lidar profile authoring | happened: no partial rotary window publishes on 6.2.0; full turn + `laser_filters` crop ([ADR-0002](decisions/0002-lidar-fov-crop.md)) |
 | R9 | Stop/Play in the UI destroys the Controller Manager | documented; launch restart is the reset |
 | R10 | Node type ids / extension ids undocumented or moving | `node_types.py` registry check at start |
 | R11 | Upstream changes joints/geometry/controllers | contract tests + `sync-upstream.sh` |

@@ -411,7 +411,7 @@ navigation and MoveIt demos by following `docs/guides/getting-started.md` alone.
 # ROS 2 Jazzy already at /opt/ros/jazzy; Isaac Sim 6.2.0 at ~/apps/robotics/isaacsim
 sudo apt update && sudo apt install -y \
   python3-vcstool python3-rosdep python3-colcon-common-extensions pipx clang-format tmux \
-  ros-jazzy-realsense2-description ros-jazzy-dual-laser-merger \
+  ros-jazzy-realsense2-description ros-jazzy-dual-laser-merger ros-jazzy-laser-filters \
   ros-jazzy-ros2-control ros-jazzy-ros2-controllers \
   ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox ros-jazzy-moveit \
   ros-jazzy-teleop-twist-keyboard ros-jazzy-xacro
