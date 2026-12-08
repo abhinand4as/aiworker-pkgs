@@ -13,6 +13,20 @@ Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
 
 ### Added
 
+- `ffw_isaac_bringup` (Phase 4): the Isaac Sim app and the control-backend gate.
+  `bringup.launch.py` (`world`, `headless`, `rviz`, `cameras`, `hardware`, `regenerate_usd`,
+  `teleop`, `robot_usd`, `spawn_x/y/yaw`, `allow_untested_isaac`, `run_dir`) and `sim.launch.py`
+  run `isaac/sim_app.py`: world `worlds/empty.usda`, physics scene from `physics.yaml` `scene`,
+  robot USD with `drive_gains.yaml` and `config/isaac/spawn.yaml`, `/clock`, and
+  `isaacsim.ros2.control`'s in-process Controller Manager with the merged upstream controller
+  YAML. `isaac/node_types.py` checks every OmniGraph node id against Isaac's registry at start.
+  Two workarounds for Isaac 6.2.0 (`isaacsim.ros2.control` 0.1.6): Isaac's bundled ROS prefixes
+  are moved behind the sourced ones (otherwise its sdformat URDF plugin cannot load and its own
+  controller builds shadow the system ones), and its URDF pruning, which detaches fixed-mounted
+  grippers, is replaced by `urdf_tree.py`. ADR-0001 records the gate (G1-G7 pass): in-process
+  control is the backend. Tests: tier-1 `test_spawn`, `test_urdf_tree`; tier-3
+  `test_control_gate` (label `simulator`).
+
 - `ffw_isaac_bringup` (Phase 3): robot USD pipeline. `ros2 run ffw_isaac_bringup import_robot`
   imports the SG2 with URDF Importer 3.11.12 (Isaac Sim 6.2.0) into
   `workspace/assets/usd/ffw_sg2_rev1_follower/<key>/ffw_sg2.usd`, cached by a hash of the import
@@ -40,6 +54,12 @@ Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
   (`workspace/cmake/aiw_common.cmake`), `scripts/setup.sh`, `scripts/dev.sh`,
   `scripts/lib/env.sh`, CI on `ros:jazzy`, PR and issue templates, VS Code settings.
 - Architecture, implementation plan, `CLAUDE.md`, ADR template.
+
+### Changed
+
+- `drive_gains.yaml` `arm_dy80` (arm joints 1-2): stiffness 600 -> 1500 N*m/rad, damping 30 -> 50.
+  cyclo_lab's values left the shoulder 0.0263 rad below a trajectory target under gravity (gate
+  G6, limit 0.02); now 0.0110 rad.
 
 ### Fixed
 

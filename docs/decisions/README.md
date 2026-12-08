@@ -6,7 +6,7 @@ status changed.
 
 | ADR | Title | Status |
 |---|---|---|
-| 0001 | Control backend (in-process `isaacsim.ros2.control` or topic-based) | pending (Phase 4 gate) |
+| [0001](0001-control-backend.md) | Control backend: in-process `isaacsim.ros2.control` | accepted (2026-12-08, Phase 4 gate) |
 
 ## Template
 

@@ -224,7 +224,7 @@ check prints PASS/FAIL with evidence:
 | # | Check | Pass criterion |
 |---|---|---|
 | G1 | Manager up with system Jazzy + overlay sourced | `ros2 control list_hardware_interfaces` answers; no library/ABI errors in the Isaac log |
-| G2 | Interfaces inferred from drives | steering, arm, gripper_joint1, head, lift: `position` command; wheel drives: `velocity` command; mimic followers: state only |
+| G2 | Interfaces match drives | each controller claims one interface per joint, equal to `gains.JointGains.interface` (steering, arm, gripper_joint1, head, lift: `position`; wheel drives: `velocity`); mimic followers: state only. (Restated in Phase 4: Isaac 6.2.0 offers all three command interfaces on every driven joint.) |
 | G3 | Upstream YAML applied | `ros2 param get /controller_manager update_rate` = 100; `swerve_drive_controller` params equal upstream (`wheel_radius` 0.0865) |
 | G4 | Third-party plugin loads | `swerve_drive_controller` (type `ffw_swerve_drive_controller/SwerveDriveController`) reaches `active` |
 | G5 | Base drives | `/cmd_vel` `linear.x=0.3` for 3 s: ground truth x > 0.6 m; `/odom` published; TF `odom->base_link` present |

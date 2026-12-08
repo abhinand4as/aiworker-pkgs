@@ -11,8 +11,8 @@ Nav2 navigation and MoveIt 2. ROBOTIS's `ai_worker` is a git submodule at
 `ffw_isaac_navigation`, `ffw_isaac_moveit_config` under `workspace/src/`.
 
 Control runs in Isaac's in-process Controller Manager (`isaacsim.ros2.control`) with upstream's
-controller YAML merged with our overlay, unless ADR-0001 says otherwise (then: topic-based
-`ros2_control_node`, architecture Appendix A).
+controller YAML merged with our overlay (ADR-0001, accepted). Two Isaac 6.2.0 workarounds live in
+`isaac/` (prefix order, URDF pruning); see the ADR before touching them.
 
 ## Environment
 
@@ -51,9 +51,11 @@ ros2 launch ffw_isaac_bringup robot.launch.py hardware:=mock   # no simulator
    (`publishRobotDescription: false`); Isaac graphs publish no TF; one controller per joint; one
    `/cmd_vel` writer.
 3. Every ROS node here uses `use_sim_time: true`. Tests enforce it.
-4. Drive gains in `config/isaac/drive_gains.yaml` also select command interfaces (stiffness > 0 ->
-   position; stiffness 0 + damping > 0 -> velocity). Keep `test_gains_interfaces` passing.
-   YAML is per radian; USD angular drives are per degree; convert only in `gains.py`.
+4. Drive gains in `config/isaac/drive_gains.yaml` must suit each joint's controller interface
+   (stiffness > 0 for position; stiffness 0 + damping > 0 for velocity). Isaac offers all three
+   command interfaces on every driven joint and none on mimic followers (ADR-0001). Keep
+   `test_gains_interfaces` passing. YAML is per radian; USD angular drives are per degree;
+   convert only in `gains.py`.
 5. Isaac API calls live only in `ffw_isaac_bringup/isaac/`; extension and OmniGraph node ids only
    in `isaac_api.py` / `node_types.py`. Verify every Isaac name on the installed 6.2.0 (Node
    Library, `og` registry, `standalone_examples/`) and note "verified on Isaac Sim 6.2.0". Do not
