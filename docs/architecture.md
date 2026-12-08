@@ -486,8 +486,8 @@ Standalone `SimulationApp`, launched by `sim.launch.py` via `ExecuteProcess`
 5. Set up the `ROS2ControlManager` (7.1.5) with the merged controller YAML.
 6. Play; step with `simulation_app.update()`; log `SIM READY` once the manager node reports
    itself configured (an in-process rclpy client cannot reach the manager with system rclpy;
-   external clients can); write `sim_status.json` (sim time, PhysX base pose, loaded controller
-   libraries); exit cleanly on SIGINT/SIGTERM. `python.sh` does not `exec`, so the app also asks
+   external clients can); write `sim_status.json` (sim time, loaded controller libraries; ground
+   truth goes out on `/isaac/ground_truth/odom` instead); exit cleanly on SIGINT/SIGTERM. `python.sh` does not `exec`, so the app also asks
    for SIGTERM when its bash parent dies, and never outlives its launch.
 
 All Isaac calls go through `isaac_api.py`; OmniGraph node type ids live in `node_types.py` and are
@@ -513,13 +513,17 @@ overlay URDF needs no `<sensor>` blocks.
 
 | Graph | Tick | Nodes (display names) | Output |
 |---|---|---|---|
-| `clock` | playback tick | Isaac Read Simulation Time -> ROS2 Publish Clock | `/clock` |
+| `clock` | physics step | Isaac Read Simulation Time -> ROS2 Publish Clock | `/clock` (200 Hz, so controller stamps are not quantised to app frames) |
 | `ros2_control` | playback tick | On Playback Tick -> ROS2ControlManager | controllers, `/joint_states`, `/odom`, TF `odom->base_link` |
 | `imu` | physics step | Isaac Read IMU -> ROS2 Publish Imu | `/imu` |
 | `gt_odom` | physics step | Isaac Compute Odometry -> ROS2 Publish Odometry | `/isaac/ground_truth/odom` |
 | lidar/camera | render | Isaac Create Render Product -> ROS2 RTX Lidar Helper / ROS2 Camera Helper | as above |
 
-All graphs are built in Python with `og.Controller.edit`, so they are reviewable in diffs.
+All graphs are built in Python with `og.Controller.edit`, so they are reviewable in diffs. Graphs
+ticked by *On Physics Step* must use the on-demand pipeline stage, or the node never fires
+(verified on Isaac Sim 6.2.0). `gt_odom` reports the pose relative to the spawn pose, where
+`swerve_drive_controller` also starts `/odom`, so its frame is labelled `odom` and RViz overlays
+the two; it is still not TF.
 
 #### 7.1.5 Controller Manager setup (`isaac/control.py`)
 
@@ -709,7 +713,8 @@ base_link ──(RSP)──► lift_link, lidar_{l,r}_link, imu_link, wheels, ar
 
 ## 9. Time and synchronisation
 
-- Physics 200 Hz; Controller Manager 100 Hz stepped by physics; RTX lidars 10 Hz.
+- Physics 200 Hz; `/clock` 200 Hz (every physics step); Controller Manager 100 Hz stepped by
+  physics; RTX lidars 10 Hz.
 - Control is synchronous with physics, so trajectory tracking and odometry do not depend on the
   real-time factor. ROS nodes outside Isaac (Nav2, MoveIt) still run on wall-clock executors with
   sim-time stamps; at low RTF they simply see slower sim time.

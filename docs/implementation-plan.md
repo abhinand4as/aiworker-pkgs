@@ -400,6 +400,9 @@ navigation and MoveIt demos by following `docs/guides/getting-started.md` alone.
 6. `physics:=newton` experiment (A-13).
 7. Devcontainer mirroring grove-g1's.
 8. Scheduled CI job running `sync-upstream.sh` against `jazzy` and opening a PR when contract tests pass.
+9. Rounded wheel colliders in `import_robot.py` (Phase 5 finding): rotation in place slips ~7 %
+   on the URDF's flat 5 cm wheel cylinders; wheel damping and friction did not change it
+   (`docs/guides/isaac-sim.md`, "Known limitations").
 
 ---
 

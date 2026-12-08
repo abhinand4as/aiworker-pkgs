@@ -13,6 +13,15 @@ Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
 
 ### Added
 
+- `ffw_isaac_bringup` (Phase 5): driving and tracking quality. `gt_odom` graph publishes Isaac's
+  ground truth on `/isaac/ground_truth/odom` (frame `odom` = spawn pose, twist in `base_link`,
+  no TF), shown next to `/odom` in RViz; it replaces the PhysX base pose in `sim_status.json`.
+  `/clock` now ticks on every physics step (200 Hz): per app frame it quantised the controllers'
+  stamps. Lift stiffness 10000 -> 100000 N/m (gravity sag 0.0283 -> 0.0028 m). Tier-3 suites
+  `test_sim_topics`, `test_swerve_drive`, `test_odom_drift`, `test_arm_tracking`,
+  `test_gripper_mimic` on a shared `test/sim_harness.py` (the gate now uses it too).
+  `docs/guides/isaac-sim.md`. Known limitation: rotation in place slips ~7 % (flat wheel
+  cylinders; backlog).
 - `ffw_isaac_bringup` (Phase 4): the Isaac Sim app and the control-backend gate.
   `bringup.launch.py` (`world`, `headless`, `rviz`, `cameras`, `hardware`, `regenerate_usd`,
   `teleop`, `robot_usd`, `spawn_x/y/yaw`, `allow_untested_isaac`, `run_dir`) and `sim.launch.py`
