@@ -1,0 +1,41 @@
+#usda 1.0
+(
+    """Flat ground and light: the smoke-test world (plan Phase 4).
+
+    No physics scene here: isaac/sim_app.py authors it from config/isaac/physics.yaml, and binds
+    the ground material to /World/Ground. Z up, metres, kilograms.
+    """
+    defaultPrim = "World"
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "World"
+{
+    # 100 m x 100 m slab whose top face is z = 0.
+    def Cube "Ground" (
+        prepend apiSchemas = ["PhysicsCollisionAPI"]
+    )
+    {
+        double size = 1
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        color3f[] primvars:displayColor = [(0.45, 0.45, 0.45)]
+        double3 xformOp:translate = (0, 0, -0.5)
+        float3 xformOp:scale = (100, 100, 1)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def DistantLight "Sun"
+    {
+        float inputs:angle = 1
+        float inputs:intensity = 3000
+        float3 xformOp:rotateXYZ = (45, 0, 30)
+        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+    }
+
+    def DomeLight "Sky"
+    {
+        float inputs:intensity = 500
+    }
+}
