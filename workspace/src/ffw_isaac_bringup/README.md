@@ -210,7 +210,7 @@ Writes `workspace/assets/usd/ffw_sg2_rev1_follower/<key12>/` (root overridable w
 The key covers the import URDF, every mesh it references, the importer version, `isaac/import_robot.py`
 and the `asset` section of [`config/isaac/physics.yaml`](config/isaac/physics.yaml); changing any of
 them re-imports. Fixes (architecture 7.1.1): PhysX mimic on the gripper followers, base collider
-replaced by a box 3 cm above the ground, wheel friction material, articulation solver settings,
+replaced by a box 3 cm above the ground, wheel colliders as spheres with a friction material, articulation solver and sleep settings,
 then a drop test that must leave the robot on three wheels with the gripper followers tracking.
 
 `robot_usd:=<path>` loads another USD instead (e.g. cyclo_lab's `FFW_SG2.usd`), for diagnosis

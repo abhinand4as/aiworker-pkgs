@@ -13,10 +13,8 @@ runs a decelerate -> steer -> accelerate sequence first (its ReversalPhase). Mea
 after rotation 0.851 m, from aligned modules 1.003 m. That is upstream behaviour, identical on
 the real robot, so the test excludes it rather than tuning it away.
 
-Rotation in
-place turns ~7 % slower than the wheels report (ground truth ~0.46 rad/s for 0.5); higher wheel
-damping or ground friction did not change it (drive_gains.yaml), which points at the flat wheel
-cylinders scrubbing, an asset matter.
+On the URDF's flat wheel cylinders rotation in place turned 11-12 % short (scrub); the importer
+now collides the wheels as spheres (physics.yaml wheel_collider), which removed it.
 
 Needs Isaac Sim 6.2.0 and a GPU: label `simulator`, run with ./scripts/dev.sh test-sim.
 """
@@ -39,12 +37,12 @@ SETTLE_S = 1.5  # zero /cmd_vel after the command, so the case ends at rest
 # The controller holds the steering where it is when /cmd_vel goes to zero, so the pulse must
 # outlast a full wheel reversal; at 0.5 s sideways-after-rotation still measured 0.868 m.
 PREALIGN_S = 1.5
-# Plan criterion. Measured (2026-12-08): forward 1.493-1.495 m (0.5 %), sideways 0.961 m (3.9 %),
-# rotation 2.202-2.217 rad (11-12 %: the rotation slip in the module docstring). Rotation has the
-# least margin; do not loosen it to hide a regression.
+# Plan criterion. Measured on sphere wheels (2026-12-08, two runs): forward 1.496 m (0.2 %),
+# sideways 1.000 m (0.0 %), rotation 2.498 rad (0.1 %). On cylinders rotation was 2.202-2.217 rad
+# (11-12 %), so a rotation result near the limit means the wheel colliders regressed.
 MAX_RELATIVE_ERROR = 0.15
-MAX_DRIFT_M = 0.10  # plan criterion; measured <= 0.011 m
-MAX_DRIFT_RAD = 0.10  # plan criterion; measured <= 0.005 rad
+MAX_DRIFT_M = 0.10  # plan criterion; measured <= 0.001 m (0.011 m on cylinders)
+MAX_DRIFT_RAD = 0.10  # plan criterion; measured <= 0.001 rad
 
 
 @pytest.mark.launch_test

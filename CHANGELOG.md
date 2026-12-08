@@ -20,8 +20,10 @@ Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
   stamps. Lift stiffness 10000 -> 100000 N/m (gravity sag 0.0283 -> 0.0028 m). Tier-3 suites
   `test_sim_topics`, `test_swerve_drive`, `test_odom_drift`, `test_arm_tracking`,
   `test_gripper_mimic` on a shared `test/sim_harness.py` (the gate now uses it too).
-  `docs/guides/isaac-sim.md`. Known limitation: rotation in place slips ~7 % (flat wheel
-  cylinders; backlog).
+  `docs/guides/isaac-sim.md`. The importer collides the wheels as spheres of the wheel radius
+  (`physics.yaml` `wheel_collider`) and turns articulation sleep off: the URDF's flat cylinders
+  scrubbed, so rotation in place came out 11 % short and the square drift reached 4 %; now 0.1 %
+  and 0.50-0.88 %.
 - `ffw_isaac_bringup` (Phase 4): the Isaac Sim app and the control-backend gate.
   `bringup.launch.py` (`world`, `headless`, `rviz`, `cameras`, `hardware`, `regenerate_usd`,
   `teleop`, `robot_usd`, `spawn_x/y/yaw`, `allow_untested_isaac`, `run_dir`) and `sim.launch.py`

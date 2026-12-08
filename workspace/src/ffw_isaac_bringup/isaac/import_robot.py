@@ -16,9 +16,12 @@ Fixes, each checked after authoring:
   2. Base collider: if base_link's collider comes within physics.yaml min_clearance_m of the
      ground, or touches it in the drop test, its collision-only instance is deactivated and a box
      over the same footprint with its floor at min_clearance_m replaces it.
-  3. Wheel friction material on the three wheel cylinders.
+  3. Wheel colliders: with physics.yaml wheel_collider.shape "sphere", each wheel's collision
+     cylinder is deactivated and a sphere of the same radius on the axle replaces it, so the
+     tread meets flat ground at one point instead of along a 5 cm line that scrubs when the base
+     turns in place. Then the wheel friction material on the three wheel colliders.
   4. PhysxArticulationAPI on base_link (the importer authors none since 3.10): solver iterations,
-     self-collision.
+     self-collision, sleep threshold.
   5. isaac:sourceUrdf on this layer's customLayerData -> the URDF next to the USD. The Controller
      Manager reads that key from the *stage's* root layer only, so it takes effect when this file
      is opened as the stage; the sim app (Phase 4) passes urdfPath explicitly instead.
@@ -225,6 +228,49 @@ def wheel_links(urdf: str) -> list[str]:
     return [root.find(f"joint[@name='{j}']/child").get("link") for j in spec.WHEEL_JOINTS]
 
 
+def fix_wheel_collider(robot: Robot, links: list[str], cfg: dict) -> dict:
+    """Swap each wheel's collision cylinder for a sphere of the same radius (see physics.yaml)."""
+    from pxr import Gf, UsdGeom, UsdPhysics
+
+    shape = cfg["shape"]
+    if shape == "cylinder":
+        return {"shape": shape, "replaced": []}
+    if shape != "sphere":
+        raise RuntimeError(f"wheel_collider.shape {shape!r}: expected 'cylinder' or 'sphere'")
+    replaced = []
+    for name in links:
+        link = robot.links[name]
+        colliders = robot.colliders(link)
+        if len(colliders) != 1 or not colliders[0].IsA(UsdGeom.Cylinder):
+            raise RuntimeError(f"{name}: expected one collision cylinder, got {colliders}")
+        cylinder = colliders[0]
+        if cylinder.IsInstanceProxy():
+            raise RuntimeError(f"{cylinder.GetPath()} is an instance proxy and cannot be replaced")
+        # The sphere sits at the link origin, so the cylinder must be centred on the axle there.
+        offset = UsdGeom.Xformable(cylinder).GetLocalTransformation().ExtractTranslation()
+        if not Gf.IsClose(offset, Gf.Vec3d(0.0), 1e-9):
+            raise RuntimeError(f"{cylinder.GetPath()} is offset {offset} from the wheel axle")
+        radius = UsdGeom.Cylinder(cylinder).GetRadiusAttr().Get()
+        cylinder.SetActive(False)
+        sphere = UsdGeom.Sphere.Define(
+            robot.root.GetStage(), link.GetPath().AppendChild("aiw_wheel_collider")
+        )
+        sphere.CreateRadiusAttr(radius)
+        sphere.CreateExtentAttr([Gf.Vec3f(-radius), Gf.Vec3f(radius)])
+        sphere.CreatePurposeAttr(UsdGeom.Tokens.guide)
+        UsdPhysics.CollisionAPI.Apply(sphere.GetPrim())
+        if robot.colliders(link) != [sphere.GetPrim()]:
+            raise RuntimeError(f"{name}: colliders after replacement {robot.colliders(link)}")
+        replaced.append(
+            {
+                "disabled": str(cylinder.GetPath()),
+                "sphere": str(sphere.GetPath()),
+                "radius_m": radius,
+            }
+        )
+    return {"shape": shape, "replaced": replaced}
+
+
 def fix_wheel_material(robot: Robot, links: list[str], cfg: dict) -> dict:
     from pxr import UsdGeom, UsdPhysics, UsdShade
 
@@ -263,6 +309,8 @@ def fix_articulation(robot: Robot, cfg: dict) -> dict:
     api.CreateEnabledSelfCollisionsAttr(cfg["self_collision"])
     api.CreateSolverPositionIterationCountAttr(cfg["solver_position_iterations"])
     api.CreateSolverVelocityIterationCountAttr(cfg["solver_velocity_iterations"])
+    # physxArticulation:sleepThreshold, verified on Isaac Sim 6.2.0 (PhysxSchema).
+    api.CreateSleepThresholdAttr(cfg["sleep_threshold"])
     newton = base.GetAttribute("newton:selfCollisionEnabled")
     if newton:
         newton.Set(cfg["self_collision"])
@@ -493,6 +541,7 @@ def run(args: argparse.Namespace, out: Path) -> dict:
     }
     fixes = report["fixes"]
     fixes["mimic"] = fix_mimic(robot, physics["mimic"])
+    fixes["wheel_collider"] = fix_wheel_collider(robot, wheels, physics["wheel_collider"])
     fixes["wheel_material"] = fix_wheel_material(robot, wheels, physics["wheel_material"])
     fixes["articulation"] = fix_articulation(robot, physics["articulation"])
     fixes["source_urdf"] = fix_source_urdf(stage, urdf)

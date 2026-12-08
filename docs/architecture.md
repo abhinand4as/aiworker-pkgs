@@ -453,9 +453,11 @@ ffw_isaac_bringup/
      `physics.yaml` `min_clearance_m` (0.03 m) or the drop test finds a base contact, the
      collision-only instance is deactivated and one box over the same footprint, floor at 0.03 m,
      replaces it (measured at ai_worker 6e9f531: always replaced).
-  3. **Physics materials**: high-friction material on the three wheel colliders.
-  4. **Articulation**: root on `base_link`, self-collision off, solver iterations 32/1
-     (`PhysxArticulationAPI`, which importer 3.10+ no longer authors).
+  3. **Wheel colliders and material**: each wheel's flat 5 cm collision cylinder is replaced by a
+     sphere of the same radius on the axle (`physics.yaml` `wheel_collider`; the cylinder scrubbed
+     and turned the base ~11 % short in place, Phase 5), with a high-friction material.
+  4. **Articulation**: root on `base_link`, self-collision off, solver iterations 32/1, sleep
+     threshold 0 (`PhysxArticulationAPI`, which importer 3.10+ no longer authors).
   5. **Drop test** (a check, not a fix): on a throwaway stage the robot stands on a ground plane,
      held by `drive_gains.yaml`, with each gripper leader sent to 0.5 rad; it must end on three
      wheels with base_link clear and the followers within 0.05 rad of their leader. A wrong mimic

@@ -21,7 +21,18 @@ asset:
   base_collider:
     min_clearance_m: 0.03
 
-  # Bound to the three wheel collision cylinders. Starting values from the plan, to be tuned in
+  # Wheel collision shape: "cylinder" keeps the URDF's flat 5 cm wide cylinder, "sphere" replaces
+  # it with a sphere of the same radius (0.0865 m) on the axle. Pure rotation at 0.5 rad/s for
+  # 5 s turned the cylinder base 2.202-2.217 rad of 2.5 (~11 % short): with the axle pointing at
+  # the turning centre, the inner and outer tread edges need ground speeds ~9 % apart and scrub.
+  # A sphere touches flat ground at one point under the axle, so nothing scrubs: rotation 2.498 rad,
+  # sideways 1.000 m (was 0.961), test_odom_drift square 0.50-0.88 % (was 1.09-4.05 %). Mass and
+  # inertia come from the URDF (MassAPI), not from this shape. Cost: the collider reaches 6 cm
+  # further sideways than the 5 cm tread, which only matters against obstacles at wheel height.
+  wheel_collider:
+    shape: sphere
+
+  # Bound to the three wheel colliders. Starting values from the plan, to be tuned in
   # Phase 5 against test_swerve_drive.
   wheel_material:
     static_friction: 1.0
@@ -32,6 +43,11 @@ asset:
     solver_position_iterations: 32  # cyclo_lab value
     solver_velocity_iterations: 1  # cyclo_lab value
     self_collision: false  # no SRDF-derived filters yet (backlog item 5)
+    # Mass-normalised kinetic energy (m^2/s^2) below which PhysX puts the robot to sleep; 0 = never.
+    # Controllers drive it from outside, so it must never sleep. On sphere wheels it came to rest
+    # 0.6 s into the drop test and fell asleep (contact reports stopped); the cylinders' contact
+    # jitter had kept it awake.
+    sleep_threshold: 0.0
 
   # Drop test run by import_robot.py on a throwaway stage: the robot is placed on a ground plane,
   # held by drive_gains.yaml, and simulated; it must end on its three wheels with no base_link

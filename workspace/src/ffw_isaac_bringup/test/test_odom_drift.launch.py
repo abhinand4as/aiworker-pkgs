@@ -24,10 +24,9 @@ RUN_DIR = h.new_run_dir("odom_drift")
 SIDE_M = 2.0
 SPEED_MPS = 0.3
 LEGS = ((1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0))
-# Plan criterion, of the path length. Measured over five runs (2026-12-08): 1.09, 1.17, 1.34,
-# 1.63 and 4.05 %. The outlier was a 0.2 rad yaw kick mid-leg, with wheel-speed spikes
-# (-5.5 rad/s against a steady -3.5) moving both the body and /odom; see docs/guides/isaac-sim.md
-# "Known limitations" before touching this number.
+# Plan criterion, of the path length. Measured on sphere wheels over six runs (2026-12-08):
+# 0.50-0.88 %. On the flat wheel cylinders five runs gave 1.09-1.63 % and one 4.05 % (a 0.2 rad
+# yaw kick from wheel-speed spikes); anything near the limit again points at the wheel colliders.
 MAX_DRIFT_FRACTION = 0.05
 
 

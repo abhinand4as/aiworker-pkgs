@@ -28,9 +28,9 @@ groups:
   wheels:
     joints: "(left|right|rear)_wheel_drive"
     stiffness: 0.0  # velocity interface for swerve_drive_controller
-    # Kept at 40 (Phase 5). Rotation in place turns ~7 % slower than the wheels say; wheel damping
-    # 200 changed 5 s at wz 0.5 from 2.179 to 2.230 rad and ground friction 1.5/1.4 to 2.201 rad
-    # (want 2.5): the slip is the flat 5 cm cylinder colliders scrubbing, not torque or friction.
+    # Kept at 40 (Phase 5). On the flat cylinder colliders rotation in place turned ~7 % slow;
+    # damping 200 changed 5 s at wz 0.5 only from 2.179 to 2.230 rad (want 2.5). The cause was the
+    # collider shape (physics.yaml wheel_collider), not torque.
     damping: 40.0
   lift:
     joints: "lift_joint"

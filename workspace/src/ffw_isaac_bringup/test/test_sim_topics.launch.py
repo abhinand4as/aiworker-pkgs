@@ -29,7 +29,7 @@ JOINT_STATES_WINDOW_S = 2.0
 # Plan criterion. joint_state_broadcaster publishes on every Controller Manager update (100 Hz).
 JOINT_STATES_MIN_HZ = 50.0  # measured 100.0 Hz (2026-12-08, two runs)
 BASE_Z_WINDOW_S = 10.0
-BASE_Z_MAX_SPAN_M = 0.01  # plan criterion; measured span 0.0006-0.0008 m
+BASE_Z_MAX_SPAN_M = 0.01  # plan criterion; measured span 0.0000 m (0.0006-0.0008 on cylinders)
 
 
 @pytest.mark.launch_test

@@ -26,7 +26,7 @@ CLOSED_RAD = 0.8  # inside every follower's URDF limit (joint2/4 stop at 1.0)
 OPEN_RAD = 0.0
 MOVE_S = 1.0
 FOLLOW_S = 2.0  # plan criterion (gate G7)
-MAX_ERROR_RAD = 0.05  # plan criterion (gate G7); measured worst 0.0278 rad
+MAX_ERROR_RAD = 0.05  # plan criterion (gate G7); measured worst 0.0278-0.0358 rad
 
 
 @pytest.mark.launch_test

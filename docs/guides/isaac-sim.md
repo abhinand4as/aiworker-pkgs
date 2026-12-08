@@ -85,29 +85,28 @@ which print each value and write it to `<run_dir>/results.json`.
 |---|---|---|
 | Real-time factor, idle | 1.23-1.31 | — (`test_sim_topics` reports it) |
 | `/joint_states` | 100 Hz, all 31 movable joints | >= 50 Hz (`test_sim_topics`) |
-| Base height while idle | 0.0006-0.0008 m span over 10 s | < 0.01 m |
-| `vx` 0.3 m/s for 5 s | 1.493-1.495 m (want 1.5) | within 15 %, drift < 0.10 m / 0.10 rad (`test_swerve_drive`) |
-| `vy` 0.2 m/s for 5 s | 0.961 m (want 1.0) | same |
-| `wz` 0.5 rad/s for 5 s | 2.202-2.217 rad (want 2.5) | same |
-| 2 x 2 m square at 0.3 m/s, `/odom` vs truth | 1.09-1.63 % in four of five runs, 4.05 % in one | < 5 % of 8 m (`test_odom_drift`) |
+| Base height while idle | 0.0000 m span over 10 s | < 0.01 m |
+| `vx` 0.3 m/s for 5 s | 1.496 m (want 1.5) | within 15 %, drift < 0.10 m / 0.10 rad (`test_swerve_drive`) |
+| `vy` 0.2 m/s for 5 s | 1.000 m (want 1.0) | same |
+| `wz` 0.5 rad/s for 5 s | 2.498 rad (want 2.5) | same |
+| 2 x 2 m square at 0.3 m/s, `/odom` vs truth | 0.50-0.88 % over six runs | < 5 % of 8 m (`test_odom_drift`) |
 | Arm JTC goal, worst joint | 0.0109-0.0112 rad (`arm_*_joint2`, gravity-loaded shoulder) | < 0.02 rad (`test_arm_tracking`) |
 | Lift JTC goal | 0.0028 m | < 0.005 m |
-| Gripper mimic followers | 0.0278 rad worst | within 0.05 rad in 2 s (`test_gripper_mimic`) |
+| Gripper mimic followers | 0.0278-0.0358 rad worst | within 0.05 rad in 2 s (`test_gripper_mimic`) |
 
 Known limitations:
 
-- **Rotation in place slips about 7 %.** Ground truth turns at ~0.46 rad/s when the wheels say
-  0.5, so `/odom` over-reports yaw by about that much during pure rotation; translation is
-  accurate to ~1 %. Neither wheel damping (40 -> 200: 2.179 -> 2.230 rad) nor ground friction
-  (1.0 -> 1.5: 2.201 rad) changed it. The likely cause is the URDF's flat 5 cm wheel cylinders:
-  with the axle pointing at the turning centre, the inner and outer tread edges need ground
-  speeds ~9 % apart and scrub. PhysX already uses true cylinders here
-  (`/physics/collisionApproximateCylinders` is false on 6.2.0), so this is the shape itself. A
-  rounded wheel collider would be an asset fix (backlog).
-- **Occasional wheel-speed spikes.** While driving straight a wheel sometimes jumps from 3.5 to
-  ~5 rad/s for a moment; the body and `/odom` both take a small yaw kick. Over a 2 x 2 m square
-  that usually leaves `/odom` within 1-2 % of the truth, but one run in five reached 4 % (0.2 rad
-  of yaw). Most likely the same flat-cylinder contact; not yet confirmed.
+- **The wheels collide as spheres.** The URDF's wheels are flat 5 cm cylinders; with the axle
+  pointing at the turning centre their inner and outer tread edges need ground speeds ~9 % apart,
+  so they scrubbed and the base turned ~11 % short in place (2.20 of 2.5 rad), with occasional
+  wheel-speed spikes that put 4 % of drift into `/odom` over the square. Wheel damping and
+  friction did not change it. The importer now replaces each cylinder with a sphere of the same
+  radius (`physics.yaml` `wheel_collider`; `shape: cylinder` restores the URDF shape for
+  comparison). On flat ground the contact is the same point under the axle; against an obstacle
+  at wheel height the sphere reaches 6 cm further sideways than the tread.
+- **The robot never sleeps.** At rest on spheres PhysX would put the articulation to sleep
+  within 0.6 s; `physics.yaml` `articulation.sleep_threshold: 0` keeps it awake for the
+  controllers.
 - **The swerve controller waits for its modules.** Before the wheels turn, every module's
   steering must be within `steering_alignment_start_angle_error_threshold` (0.01 rad) of its
   target, and a module whose wheel direction flips first decelerates, steers and re-accelerates.
@@ -125,7 +124,7 @@ Change only YAML, each change with a comment saying what it fixed and the measur
 | File | What lives there |
 |---|---|
 | `config/isaac/drive_gains.yaml` | joint drive stiffness/damping/limits, per radian (per metre for the lift) |
-| `config/isaac/physics.yaml` | `asset`: baked into the USD (mimic, base collider, wheel material, solver); `scene`: physics rate, gravity, ground material |
+| `config/isaac/physics.yaml` | `asset`: baked into the USD (mimic, base collider, wheel collider and material, solver, sleep); `scene`: physics rate, gravity, ground material |
 | `config/controllers_isaac.yaml` | overrides of upstream's controller YAML (merged at launch) |
 
 A position-commanded joint needs stiffness > 0; a velocity-commanded one stiffness 0 and damping
