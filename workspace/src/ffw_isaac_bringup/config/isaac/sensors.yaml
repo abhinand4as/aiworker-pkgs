@@ -1,0 +1,47 @@
+# Simulated sensors on the FFW-SG2 in Isaac Sim 6.2.0 (architecture 7.1.3). Authored by
+# isaac/sensors.py on the robot's link prims at start; never baked into the robot USD.
+# Validated by ffw_isaac_bringup/sensors_spec.py (test_sensors_spec): links must exist in the
+# URDF, and the lidar resolution must divide a full turn into whole rotary ticks.
+
+# Both 2D lidars share one profile: upstream's Gazebo sensors
+# (ffw_description/gazebo/ffw_sg2_rev1_follower/ffw_sg2_follower.gazebo.xacro), which model the
+# real units (LakiBeam1): 270 deg centred on the link's +x; the links face +y and -y.
+#
+# Isaac 6.2.0 publishes nothing from a rotary lidar with a partial valid window (ours, and
+# NVIDIA's SICK TiM781 profiles too), so each lidar scans a full turn on `isaac_topic` and a
+# laser_filters LaserScanAngularBoundsFilter (robot.launch.py) publishes the 270 deg `topic`.
+# docs/decisions/0002-lidar-fov-crop.md has the evidence.
+lidar_profile:
+  fov_deg: 270.0  # what `topic` carries: [-135, +135] deg
+  # Gazebo spreads 720 samples over [-135, +135] inclusive (0.3755 deg). Rotary ticks must divide
+  # a full turn: 0.375 deg is 960 ticks, giving 721 beams over the same 270 deg. dual_laser_merger
+  # already merges at 0.375 deg (angle_increment 0.006544985 rad in robot.launch.py).
+  resolution_deg: 0.375
+  range_min_m: 0.05
+  range_max_m: 20.0
+  rate_hz: 10  # whole Hz: the rotary scheduler takes an integer scan rate
+  # 1-sigma range noise. Gazebo: gaussian, stddev 0.01 m. RTX authors it as rangeAccuracyM,
+  # NVIDIA's mapping for a 1-sigma statistical range error (SICK TiM781 profile, 6.2.0 docs).
+  range_noise_m: 0.01
+
+lidars:
+  - name: lidar_left
+    link: lidar_l_link  # also the LaserScan frame_id
+    isaac_topic: /isaac/scan_left_full  # full turn, from Isaac; only the crop filter reads it
+    topic: /scan_left  # 270 deg, as upstream's Gazebo sensor
+  - name: lidar_right
+    link: lidar_r_link
+    isaac_topic: /isaac/scan_right_full
+    topic: /scan_right
+
+# Isaac IMU sensor on imu_link, read and published on every physics step (200 Hz,
+# physics.yaml scene.physics_hz). imu_link carries no mass, so Isaac measures the rigid body it is
+# fixed to (base_link) at imu_link's offset.
+imu:
+  link: imu_link  # also the Imu frame_id
+  topic: /imu
+
+# Head and wrist RGB-D cameras: not simulated yet (plan backlog 1). `cameras:=true` is accepted
+# and logs that they are off.
+cameras:
+  enabled: false

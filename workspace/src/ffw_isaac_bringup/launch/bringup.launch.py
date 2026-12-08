@@ -20,6 +20,7 @@ BOOL_CHOICES = ("true", "false")
 HARDWARE_CHOICES = ("isaac", "mock")
 SIM_ARGS = (
     "world",
+    "spawn",
     "headless",
     "cameras",
     "regenerate_usd",
@@ -60,8 +61,13 @@ def generate_launch_description() -> LaunchDescription:
         [
             DeclareLaunchArgument(
                 "world",
-                default_value="empty",
-                description="name in worlds/ (empty) or a USD path",
+                default_value="test_arena",
+                description="name in worlds/ (test_arena, empty), a USD path or a URL",
+            ),
+            DeclareLaunchArgument(
+                "spawn",
+                default_value="default",
+                description="spawn.yaml preset for the world (test_arena: default, table)",
             ),
             DeclareLaunchArgument(
                 "headless",
@@ -76,7 +82,7 @@ def generate_launch_description() -> LaunchDescription:
                 "cameras",
                 default_value="false",
                 choices=list(BOOL_CHOICES),
-                description="camera sensors (Phase 6; accepted, no effect yet)",
+                description="camera sensors (accepted, not simulated yet: plan backlog 1)",
             ),
             DeclareLaunchArgument(
                 "hardware",

@@ -13,6 +13,7 @@ AIW_APT_PACKAGES=(
   ros-jazzy-xacro
   ros-jazzy-realsense2-description # the follower xacro includes _d405.urdf.xacro
   ros-jazzy-dual-laser-merger
+  ros-jazzy-laser-filters # crops Isaac's full-turn scans to 270 deg (ADR-0002)
   ros-jazzy-ros2-control
   ros-jazzy-ros2-controllers
   ros-jazzy-navigation2

@@ -53,6 +53,22 @@ EXT_ROS2_NODES = "isaacsim.ros2.nodes"
 EXT_ROS2_CONTROL = "isaacsim.ros2.control"
 SIM_EXTENSIONS = (EXT_ROS2_CORE, EXT_ROS2_BRIDGE, EXT_ROS2_NODES, EXT_ROS2_CONTROL)
 
+# Sensor extensions (Phase 6), enabled after SIM_EXTENSIONS. verified on Isaac Sim 6.2.0:
+# isaacsim.sensors.rtx 15.17.5 (RTX lidar model, OmniLidar schema), isaacsim.sensors.experimental.rtx
+# 2.0.1 (the `Lidar` authoring class), isaacsim.sensors.experimental.physics 4.0.0 (`IMU`),
+# isaacsim.sensors.physics.nodes 1.6.2 (IsaacReadIMU node). The LaserScan writer the lidar helper
+# attaches is registered by isaacsim.ros2.nodes.
+EXT_SENSORS_RTX = "isaacsim.sensors.rtx"
+EXT_SENSORS_RTX_AUTHORING = "isaacsim.sensors.experimental.rtx"
+EXT_SENSORS_PHYSICS_AUTHORING = "isaacsim.sensors.experimental.physics"
+EXT_SENSORS_PHYSICS_NODES = "isaacsim.sensors.physics.nodes"
+SENSOR_EXTENSIONS = (
+    EXT_SENSORS_RTX,
+    EXT_SENSORS_RTX_AUTHORING,
+    EXT_SENSORS_PHYSICS_AUTHORING,
+    EXT_SENSORS_PHYSICS_NODES,
+)
+
 # 6.2 known issue: camera gizmos can block RTX sensor rendering; the release notes' workaround.
 CAMERA_GIZMO_SETTING = "--/persistent/app/viewport/Viewport0/scene/cameras/visible=false"
 
@@ -130,15 +146,62 @@ def prefer_sourced_ros() -> list[str]:
     return moved
 
 
+URL_SCHEMES = ("http://", "https://", "omniverse://")
+
+
 def open_world(path: str):
     """Open a world USD as the stage. isaacsim.core.experimental.utils.stage.open_stage returns
-    (ok, stage). verified on Isaac Sim 6.2.0."""
+    (ok, stage). verified on Isaac Sim 6.2.0.
+
+    A URL (an asset-server environment, worlds/README.md) becomes the only sublayer of a new local
+    stage instead: opened directly, the remote file is the root layer, and the robot reference
+    authored on it composed to an empty prim ("no Geometry/Physics"; measured on Isaac Sim 6.2.0
+    with Environments/Grid/default_environment.usd). The sublayer keeps the world's own prim paths
+    and its up axis and units are copied, since stage metadata comes from the root layer only.
+    """
     import isaacsim.core.experimental.utils.stage as stage_utils
 
+    if path.startswith(URL_SCHEMES):
+        from pxr import Sdf, UsdGeom
+
+        layer = Sdf.Layer.FindOrOpen(path)
+        if layer is None:
+            raise RuntimeError(f"could not open world {path}")
+        stage = stage_utils.create_new_stage()
+        stage.GetRootLayer().subLayerPaths.append(path)
+        root = layer.pseudoRoot
+        UsdGeom.SetStageUpAxis(stage, root.GetInfo("upAxis") if root.HasInfo("upAxis") else "Z")
+        if root.HasInfo("metersPerUnit"):
+            UsdGeom.SetStageMetersPerUnit(stage, root.GetInfo("metersPerUnit"))
+        return stage
     ok, stage = stage_utils.open_stage(path)
     if not ok or stage is None:
         raise RuntimeError(f"could not open world {path}")
     return stage
+
+
+# End time code authored on worlds that have no time range. At 60 codes per second (the stage
+# default) 1e9 codes is ~190 days, so the timeline never reaches the end and loops.
+END_TIME_CODE = 1.0e9
+
+
+def ensure_time_code_range() -> tuple[float, float] | None:
+    """Make the timeline run ~forever; return the stage's old (start, end) if it changed it.
+
+    With start == end (our text worlds author neither) the timeline loops over one frame, and
+    accumulating RTX lidars publish nothing: isaacsim.core.throttling warns "no usable time-code
+    range ... prevents time-accumulating sensors ... from producing output"; measured on Isaac
+    Sim 6.2.0: /scan_left had a publisher and no messages until a range was authored. A finite
+    range loops at its end, so it is extended too (a new stage, used for URL worlds, has
+    0..1e6 codes: 4.6 h at 60 codes/s). stage_utils.get/set_stage_time_code verified on 6.2.0.
+    """
+    import isaacsim.core.experimental.utils.stage as stage_utils
+
+    start, end, _ = stage_utils.get_stage_time_code()
+    if end - start >= END_TIME_CODE:
+        return None
+    stage_utils.set_stage_time_code(start_time_code=start, end_time_code=start + END_TIME_CODE)
+    return start, end
 
 
 def add_reference(stage, usd_path: str, prim_path: str):
