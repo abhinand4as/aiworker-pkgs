@@ -28,11 +28,17 @@ groups:
   wheels:
     joints: "(left|right|rear)_wheel_drive"
     stiffness: 0.0  # velocity interface for swerve_drive_controller
+    # Kept at 40 (Phase 5). Rotation in place turns ~7 % slower than the wheels say; wheel damping
+    # 200 changed 5 s at wz 0.5 from 2.179 to 2.230 rad and ground friction 1.5/1.4 to 2.201 rad
+    # (want 2.5): the slip is the flat 5 cm cylinder colliders scrubbing, not torque or friction.
     damping: 40.0
   lift:
     joints: "lift_joint"
-    stiffness: 10000.0  # N/m
-    damping: 100.0  # N*s/m
+    # cyclo_lab's 10000 N/m left the lift 0.0283 m below a JTC target (test_arm_tracking, limit
+    # 0.005 m): ~283 N of upper body on a spring with no integral term. 100000 cuts the sag
+    # tenfold; damping scaled by sqrt(10) to keep the damping ratio.
+    stiffness: 100000.0  # N/m
+    damping: 316.0  # N*s/m
   arm_dy80:
     joints: "arm_[lr]_joint[12]"
     # cyclo_lab's 600/30 left arm_l_joint2 (gravity-loaded shoulder) 0.0263 rad below a JTC

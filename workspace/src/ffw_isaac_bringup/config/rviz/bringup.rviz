@@ -69,6 +69,31 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /odom
       Value: true
+    # Isaac's ground truth, in the same `odom` frame (the spawn pose): green arrows should sit on
+    # the red /odom ones. Nothing in hardware:=mock publishes it.
+    - Class: rviz_default_plugins/Odometry
+      Name: Ground truth
+      Enabled: true
+      Keep: 50
+      Position Tolerance: 0.05
+      Angle Tolerance: 0.1
+      Shape:
+        Value: Arrow
+        Color: 25; 255; 0
+        Alpha: 1
+        Shaft Length: 0.3
+        Shaft Radius: 0.02
+        Head Length: 0.1
+        Head Radius: 0.05
+      Covariance:
+        Value: false
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /isaac/ground_truth/odom
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48

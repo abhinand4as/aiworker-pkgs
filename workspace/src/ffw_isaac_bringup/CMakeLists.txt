@@ -32,10 +32,13 @@ if(BUILD_TESTING)
     set_tests_properties(test_${_t} PROPERTIES LABELS mock RESOURCE_LOCK ros_graph)
   endforeach()
 
-  # Tier 3: Isaac Sim 6.2.0 + GPU, local only (dev.sh test-sim). One Isaac at a time.
-  add_launch_test(test/test_control_gate.launch.py TARGET test_control_gate TIMEOUT 400 ENV ${_env})
-  set_tests_properties(test_control_gate PROPERTIES
-    LABELS simulator RESOURCE_LOCK "isaac_sim;ros_graph" COST 50)
+  # Tier 3: Isaac Sim 6.2.0 + GPU, local only (dev.sh test-sim). One Isaac at a time; each suite
+  # starts its own (test/sim_harness.py).
+  foreach(_t control_gate sim_topics swerve_drive odom_drift arm_tracking gripper_mimic)
+    add_launch_test(test/test_${_t}.launch.py TARGET test_${_t} TIMEOUT 400 ENV ${_env})
+    set_tests_properties(test_${_t} PROPERTIES
+      LABELS simulator RESOURCE_LOCK "isaac_sim;ros_graph" COST 50)
+  endforeach()
 
   aiw_add_lint_tests()
 endif()
