@@ -133,8 +133,9 @@ Known limitations:
   the same on the real robot.
 - **The arms hold against gravity with a spring.** Position drives have no integral term, so a
   loaded joint rests slightly below its target (load / stiffness). Arm DY-80 stiffness was raised
-  to 1500 N·m/rad (Phase 4) and the lift to 100000 N/m (Phase 5) to keep that within the JTC
-  tolerances above.
+  to 1500 N·m/rad (Phase 4), the lift to 100000 N/m (Phase 5) and the DY-70 elbow/forearm joints
+  to 1500 N·m/rad (Phase 8: the forearm held horizontal at MoveIt's `ready` sagged 0.027 rad) to
+  keep that within the JTC tolerances above.
 
 ## Tuning
 

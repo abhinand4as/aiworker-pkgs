@@ -1,0 +1,3 @@
+# No 3D sensors feed MoveIt's octomap in v1 (architecture 7.3). Head depth -> octomap is plan
+# backlog item 2.
+sensors: []

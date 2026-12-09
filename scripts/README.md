@@ -11,8 +11,9 @@ Host-side scripts, run from anywhere in the repository.
 | `lib/deps.sh` | The apt package list, the pinned ruff version and the supported Isaac version, shared by `setup.sh` and `dev.sh doctor`. |
 | `demos/mapping.sh` | Isaac (test arena) + slam_toolbox + RViz + teleop; then `ros2 run ffw_isaac_navigation save_map`. Extra arguments go to `nav_sim.launch.py`. |
 | `demos/navigation.sh` | Isaac (test arena) + AMCL on the committed map + Nav2 + RViz; goals from RViz. |
+| `demos/moveit.sh` | Isaac (test arena, robot at the table) + move_group + RViz MotionPlanning. Extra arguments go to `moveit_sim.launch.py` (`hardware:=mock`: no simulator). |
 
-Planned: `lib/panes.sh` and `demos/{moveit,nav-and-moveit}.sh` (Phases 8-9).
+Planned: `lib/panes.sh` and `demos/nav-and-moveit.sh` (Phase 9).
 
 ## Why Isaac must start from a sourced shell
 

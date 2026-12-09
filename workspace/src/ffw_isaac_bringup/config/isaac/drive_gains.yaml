@@ -50,8 +50,11 @@ groups:
     max_force: 61.4
   arm_dy70:
     joints: "arm_[lr]_joint[3-6]"
-    stiffness: 600.0
-    damping: 20.0
+    # cyclo_lab's 600/20 left arm_[lr]_joint4 0.027 rad short of MoveIt's `ready` pose (forearm
+    # horizontal: ~16 N*m of forearm and gripper on the elbow; test_moveit_execute, limit 0.02).
+    # Same cure as arm_dy80: 1500 cuts the sag by 600/1500, damping scaled by sqrt(1500/600).
+    stiffness: 1500.0
+    damping: 32.0
     max_force: 31.7
   wrist_dp42:
     joints: "arm_[lr]_joint7"
