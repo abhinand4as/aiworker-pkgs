@@ -141,6 +141,9 @@ Tested with: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6); **Isaac Sim 6.2.0** (bu
 
 ### Fixed
 
+- Simulator suites from a clean clone: the first one (`test_control_gate`) imported the robot USD
+  inside its launch, overran launch_testing's 15 s wait for `ReadyToTest` and ran no test. The
+  test harnesses now import before the launch starts (`sim_harness.ensure_robot_usd()`).
 - `dev.sh test` / `test-sim` ran independent packages' suites in parallel (colcon's default):
   CTest's resource locks only order tests within a package, so the navigation and MoveIt suites
   ran two Isaacs on one ROS graph. Packages now test one at a time (`--executor sequential`).
