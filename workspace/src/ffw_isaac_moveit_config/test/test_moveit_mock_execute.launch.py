@@ -31,7 +31,8 @@ import moveit_harness as mh  # noqa: E402
 READY_WITHIN_S = 90.0  # measured 7.0 s on the dev machine
 MAX_ERROR_RAD = 0.005  # mock hardware copies commands to states; JTC ends on the last point
 ALLOWED_EXIT_CODES = (0, -2, -15)
-MOVE_GROUP_PROCESS = "move_group-"  # launch names processes <executable>-<n>; see TestShutdown
+# launch names processes <executable>-<n>. Exit codes not checked; see TestShutdown.
+UNCHECKED_PROCESSES = ("move_group-", "ros2_control_node-")
 
 
 def _include(package: str, name: str, args: dict[str, str]) -> IncludeLaunchDescription:
@@ -107,16 +108,19 @@ class TestShutdown(unittest.TestCase):
         # SIGINT at teardown: rclcpp nodes exit 0 or -2, rclpy nodes may report -2 / -15.
         # wait_for_controllers exits 0 once the controllers are up.
         #
-        # Not checked: move_group. Jazzy's stock binary does not survive its own teardown: it
-        # segfaulted in rclcpp::Executor::~Executor() called from move_group's main() after SIGINT
-        # (-11, CI on ros:jazzy, PR #9); locally it hangs until launch escalates to SIGTERM (-15)
-        # or, once in three runs, SIGKILL (-9).
-        # Either way its exit status says nothing about our configuration; the test methods above
-        # check that it planned and executed.
+        # Not checked: two stock Jazzy binaries that do not survive their own teardown.
+        # - move_group segfaulted in rclcpp::Executor::~Executor() called from its main() after
+        #   SIGINT (-11, CI on ros:jazzy, PR #9); locally it hangs until launch escalates to
+        #   SIGTERM (-15) or, once in three runs, SIGKILL (-9).
+        # - ros2_control_node logs "[pal_statistics]: Exception in publisher thread: context
+        #   cannot be slept with because it's invalid!" at every shutdown; sometimes it then hangs
+        #   until SIGKILL (-9).
+        # Neither exit status says anything about our configuration; the test methods above check
+        # that MoveIt planned and the controllers executed.
         failed = [
             f"{info.process_name} exited with {info.returncode}"
             for info in proc_info
-            if not info.process_name.startswith(MOVE_GROUP_PROCESS)
+            if not info.process_name.startswith(UNCHECKED_PROCESSES)
             and info.returncode not in ALLOWED_EXIT_CODES
         ]
         self.assertFalse(failed, failed)
