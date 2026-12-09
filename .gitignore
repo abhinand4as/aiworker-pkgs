@@ -16,6 +16,9 @@ workspace/src/deps/
 !workspace/src/
 !workspace/src/.gitkeep
 
+# CI compiler cache (.github/workflows/ci.yml)
+.ccache/
+
 # Environment files
 .env
 

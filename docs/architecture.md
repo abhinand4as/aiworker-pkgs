@@ -217,7 +217,8 @@ aiworker-pkgs/
 ├── .gitignore
 ├── .clang-format  .clang-tidy  .clangd  ruff.toml      (from grove-g1, prefixes adapted)
 ├── .github/
-│   ├── workflows/ci.yml          build + non-simulator tests + lint on ros:jazzy
+│   ├── workflows/ci.yml          build + non-simulator tests + lint in the CI image
+│   ├── ci/Dockerfile             CI image: ros:jazzy + setup.sh's dependencies (GHCR)
 │   ├── pull_request_template.md
 │   └── ISSUE_TEMPLATE/bug_report.yml
 ├── .vscode/                      settings, tasks (build/test/lint), extensions

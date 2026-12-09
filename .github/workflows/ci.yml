@@ -2,6 +2,11 @@
 #
 # Simulator suites (ctest label `simulator`) need Isaac Sim 6.2 and a GPU, so they run locally
 # only: ./scripts/dev.sh test-sim. The PR template asks for their results.
+#
+# Speed: the job runs in a CI image (.github/ci/Dockerfile: ros:jazzy + our dependencies) that the
+# `image` job builds and pushes to GHCR only when its inputs change, and ccache keeps compiler
+# output between runs. Pull requests from forks cannot push packages: they fail in `image` when
+# their change needs a new image.
 name: CI
 
 on:
@@ -23,28 +28,94 @@ defaults:
     shell: bash
 
 jobs:
-  build-test-lint:
+  image:
     runs-on: ubuntu-24.04
-    container: ros:jazzy
     timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
     steps:
-      # Without git in the container, actions/checkout falls back to a tarball and skips submodules.
-      - name: Install git
-        run: apt-get update && apt-get install -y --no-install-recommends git
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
+      # Everything that decides what setup.sh installs. The month rebuilds the image regularly so
+      # it follows ROS's apt releases, as a fresh ros:jazzy + setup.sh would.
+      - name: Image tag
+        id: tag
+        run: |
+          key=$({
+            cat .github/ci/Dockerfile scripts/setup.sh scripts/lib/deps.sh workspace/deps.repos
+            git ls-tree HEAD workspace/src/ai_worker
+            git ls-files -s -- '*package.xml'
+            date -u +%Y-%m
+          } | sha256sum | cut -c1-16)
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}-ci:${key}" >>"$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "${TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+
+      - name: Build and push the image unless it exists
+        env:
+          IMAGE: ${{ steps.tag.outputs.image }}
+        run: |
+          if docker manifest inspect "${IMAGE}" >/dev/null 2>&1; then
+            echo "${IMAGE} exists"
+            exit 0
+          fi
+          docker buildx build --file .github/ci/Dockerfile \
+            --build-arg SOURCE_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --tag "${IMAGE}" --push .
+
+  build-test-lint:
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ needs.image.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_MAXSIZE: 1G
+    steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
 
       # The workspace is owned by the runner user, the container runs as root.
       - name: Trust the checkout
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >>"$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >>"$GITHUB_ENV"
 
+      # A new key every run, so the cache always holds the latest output; restore-keys takes the
+      # newest earlier one (pull requests can read main's).
+      - uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-${{ github.sha }}
+          restore-keys: ccache-
+
+      # Finds the image's packages present; imports deps.repos and installs anything missing.
       - name: Setup
         run: ./scripts/setup.sh --ci
 
       - name: Build
-        run: ./scripts/dev.sh build
+        run: |
+          ccache --zero-stats
+          ./scripts/dev.sh build
+          ccache --show-stats
 
       - name: Test (no simulator)
         run: ./scripts/dev.sh test

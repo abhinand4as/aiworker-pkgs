@@ -4,7 +4,7 @@ Host-side scripts, run from anywhere in the repository.
 
 | Script | What it does |
 |---|---|
-| `setup.sh` | Idempotent host setup: apt packages, ruff (pipx, pinned), rosdep, the `ai_worker` submodule, `vcs import` of `workspace/deps.repos`, `rosdep install`. `--ci` for the CI container, `--skip-apt` without sudo. |
+| `setup.sh` | Idempotent host setup: apt packages, ruff (pipx, pinned), rosdep, the `ai_worker` submodule, `vcs import` of `workspace/deps.repos`, `rosdep install`. `--ci` for the CI container (also builds the CI image, `.github/ci/Dockerfile`), `--skip-apt` without sudo. |
 | `dev.sh` | `build [pkg...]`, `test [pkg...]` (all but label `simulator`), `test-sim [pkg...]`, `lint`, `format`, `clean`, `doctor`. Sources `lib/env.sh` itself. |
 | `sync-upstream.sh` | Move `ai_worker` to a ref (default: tip of `jazzy`), re-pin `workspace/deps.repos`, print changelog excerpts, then import, build and test. `--no-build` for a quick look. See [docs/guides/upstream-sync.md](../docs/guides/upstream-sync.md). |
 | `lib/env.sh` | Source it in every terminal: `/opt/ros/jazzy` + the workspace overlay, `ISAACSIM_PATH`, `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`; reports the Isaac version. bash and zsh. |
