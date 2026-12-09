@@ -13,7 +13,7 @@ repositories:
   robotis_interfaces:
     type: git
     url: https://github.com/ROBOTIS-GIT/robotis_interfaces.git
-    version: f1943be517304cc71166fc748f7043607d4c4c1f  # main
+    version: b69f9f578354433cb19c83f18ec7c64bfdf09d27  # main
   cyclo_control:
     type: git
     url: https://github.com/ROBOTIS-GIT/cyclo_control.git

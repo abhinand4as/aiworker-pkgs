@@ -9,7 +9,7 @@ Isaac Sim version it was tested against.
 
 Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
 `workspace/deps.repos`: `dynamixel_hardware_interface` `1172ab0`, `robotis_hand` `7730b76`,
-`robotis_interfaces` `f1943be`, `cyclo_control` `878eff0`.
+`robotis_interfaces` `b69f9f5`, `cyclo_control` `878eff0`.
 
 ### Added
 
@@ -93,6 +93,10 @@ Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
 
 ### Changed
 
+- `workspace/deps.repos`: `robotis_interfaces` `f1943be` -> `b69f9f5`. Upstream rewrote `main`;
+  the old pin is on no branch or tag any more, so a fresh `vcs import` (CI) could not check it out.
+  The new commit adds variable-length tactile pressure arrays to `TactileSensor.msg`, which nothing
+  we build uses.
 - `ffw_isaac_bringup` `controllers_isaac.yaml`: `swerve_drive_controller` `linear_vel_deadband`
   and `angular_vel_deadband` 0.1 -> 0.01 (upstream leaves the controller's defaults). The
   controller zeroes each `/cmd_vel` axis below its deadband, so Nav2's slow commands near
