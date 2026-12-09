@@ -86,7 +86,11 @@ run_tests() {
     return 0
   fi
   cd "${ROOT}/workspace"
-  colcon test --packages-select "${pkgs[@]}" --ctest-args "${flag}" simulator
+  # One package at a time: CTest's RESOURCE_LOCK (isaac_sim, ros_graph) only orders tests within a
+  # package, and packages that do not depend on each other (navigation, moveit_config) would
+  # otherwise run two Isaacs or two mock controller managers on one ROS graph (Phase 8: crosstalk
+  # on /clock, /joint_states and TF).
+  colcon test --executor sequential --packages-select "${pkgs[@]}" --ctest-args "${flag}" simulator
   colcon test-result --verbose
 }
 
