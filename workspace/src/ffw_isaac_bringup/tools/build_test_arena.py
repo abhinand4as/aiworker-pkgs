@@ -35,6 +35,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+# Runs as a plain script (and is loaded by path in tests): make the package importable.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ffw_isaac_bringup import robot_spec  # noqa: E402
+
 OUTPUT = Path(__file__).resolve().parents[1] / "worlds" / "test_arena.usda"
 
 # Interior of the outer walls.
@@ -60,8 +64,8 @@ DEFAULT_SPAWN = (-3.0, 0.0, 0.0)  # x, y, yaw
 TABLE_STANDOFF = 0.6  # base_link origin to the table's near edge
 TABLE_SPAWN = (TABLE_CENTER[0] - TABLE_SIZE[0] / 2 - TABLE_STANDOFF, TABLE_CENTER[1], 0.0)
 
-# SG2 footprint in base_link (ffw_isaac_navigation's nav2 footprint, plan Phase 7).
-FOOTPRINT = ((0.25, 0.32), (0.25, -0.32), (-0.42, -0.32), (-0.42, 0.32))
+# SG2 footprint in base_link, the one Nav2 uses (robot_spec.BASE_FOOTPRINT).
+FOOTPRINT = robot_spec.BASE_FOOTPRINT
 
 
 @dataclass(frozen=True)

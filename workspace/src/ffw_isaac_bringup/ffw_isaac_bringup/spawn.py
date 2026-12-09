@@ -101,3 +101,31 @@ def load(path: str | Path, world: str, preset: str = DEFAULT_PRESET) -> Spawn:
 
     with open(path) as f:
         return parse(yaml.safe_load(f), world, preset)
+
+
+def world_key(world: str) -> str:
+    """The spawn.yaml key of a `world` launch argument: a name, a USD path, or a URL."""
+    return Path(world).stem
+
+
+def resolve(
+    path: str | Path, key: str, preset: str = DEFAULT_PRESET, shipped: bool = False
+) -> Spawn:
+    """The preset for a world spawn.yaml knows; the origin for any other world.
+
+    Shared by sim.launch.py (where Isaac puts the robot) and ffw_isaac_navigation (AMCL's initial
+    pose), so the two cannot disagree. `shipped`: the world comes from worlds/, so a missing
+    spawn.yaml entry is an error rather than the origin.
+    """
+    import yaml
+
+    with open(path) as f:
+        data = yaml.safe_load(f)
+    if shipped or key in ((data or {}).get("worlds") or {}):
+        return parse(data, key, preset)
+    if preset != DEFAULT_PRESET:
+        raise SpawnError(
+            f"spawn:={preset}: world '{key}' has no presets in spawn.yaml; "
+            "use spawn_x/spawn_y/spawn_yaw"
+        )
+    return Spawn()

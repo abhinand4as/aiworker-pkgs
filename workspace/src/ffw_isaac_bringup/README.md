@@ -123,6 +123,11 @@ Isaac exits, the launch shuts down.
 | `rviz` | `true` | start RViz |
 | `teleop` | `false` | `teleop_twist_keyboard` in an xterm, publishing `/cmd_vel` |
 
+[`config/controllers_isaac.yaml`](config/controllers_isaac.yaml) changes two things from upstream:
+the manager's `use_sim_time`, and `swerve_drive_controller`'s per-axis `/cmd_vel` deadbands
+(0.1 by default -> 0.01), which otherwise dropped Nav2's slow commands
+([mapping-and-navigation.md](../../../docs/guides/mapping-and-navigation.md#what-was-measured)).
+
 Spawn order: `joint_state_broadcaster`, then `arm_l_controller arm_r_controller head_controller
 lift_controller swerve_drive_controller` in one spawner. `ffw_robot_manager` and
 `swerve_steering_initial_position_controller` are defined upstream and never spawned.

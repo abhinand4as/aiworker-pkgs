@@ -1,7 +1,7 @@
 # Getting started
 
-From a clean machine to the SG2 standing in Isaac Sim with its controllers running. Later phases
-extend this guide with sensors, navigation and MoveIt demos.
+From a clean machine to the SG2 standing in Isaac Sim with its controllers running, then mapping
+and navigating the test arena. Phase 8 extends this guide with the MoveIt demo.
 
 ## Requirements
 
@@ -127,6 +127,19 @@ again. Arguments: [`ffw_isaac_bringup` README](../../workspace/src/ffw_isaac_bri
 The control-backend gate (ADR-0001) and the driving and tracking suites run as tests:
 `./scripts/dev.sh test-sim ffw_isaac_bringup`. What the simulated robot publishes, how well it
 drives, tuning and troubleshooting: [isaac-sim.md](isaac-sim.md).
+
+## 8. Map and navigate
+
+```bash
+./scripts/demos/mapping.sh        # Isaac + slam_toolbox + RViz + teleop: drive until the map closes
+ros2 run ffw_isaac_navigation save_map      # in another sourced terminal: maps/test_arena.*
+./scripts/demos/navigation.sh     # Isaac + AMCL on the committed map + Nav2: "Nav2 Goal" in RViz
+```
+
+A map of `test_arena` is already committed, so the navigation demo works without mapping first.
+The SG2 strafes to goals beside it and passes the 1.2 m doorway. Walkthrough, the world-frame
+convention of saved maps, tuning and troubleshooting:
+[mapping-and-navigation.md](mapping-and-navigation.md).
 
 ## Troubleshooting
 

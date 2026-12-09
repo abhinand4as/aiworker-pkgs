@@ -16,7 +16,8 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 # isaac/ and tools/ hold Python that runs under Isaac's python.sh; it is linted all the same.
-set(AIW_PYTHON_DIRS ffw_isaac_bringup test launch scripts isaac tools)
+# The package's own Python package is named after the project.
+set(AIW_PYTHON_DIRS ${PROJECT_NAME} test launch scripts isaac tools)
 
 function(aiw_target_defaults target)
   target_include_directories(${target} PUBLIC

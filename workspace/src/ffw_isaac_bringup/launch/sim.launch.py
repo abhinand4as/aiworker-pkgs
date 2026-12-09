@@ -92,21 +92,6 @@ def resolve_world(share: Path, world: str) -> tuple[str, str, bool]:
     return str(path), world, True
 
 
-def resolve_spawn(spawn_yaml: Path, key: str, shipped: bool, preset: str) -> spawn.Spawn:
-    """The preset for a world spawn.yaml knows; the origin for any other world."""
-    import yaml
-
-    data = yaml.safe_load(spawn_yaml.read_text())
-    if shipped or key in (data.get("worlds") or {}):
-        return spawn.parse(data, key, preset)
-    if preset != spawn.DEFAULT_PRESET:
-        raise ValueError(
-            f"spawn:={preset}: world '{key}' has no presets in spawn.yaml; "
-            "use spawn_x/spawn_y/spawn_yaw"
-        )
-    return spawn.Spawn()
-
-
 def check_isaac(allow_untested: bool) -> str:
     version = usd_cache.isaac_version(robot_usd.isaacsim_path())
     if not version.startswith(SUPPORTED_ISAAC) and not allow_untested:
@@ -139,7 +124,7 @@ def _setup(context: LaunchContext) -> list:
     allow_untested = _choice(context, "allow_untested_isaac", BOOL_CHOICES) == "true"
     world_path, world_key, shipped = resolve_world(share, _text(context, "world"))
     preset = _text(context, "spawn") or spawn.DEFAULT_PRESET
-    pose = resolve_spawn(share / "config" / "isaac" / "spawn.yaml", world_key, shipped, preset)
+    pose = spawn.resolve(share / "config" / "isaac" / "spawn.yaml", world_key, preset, shipped)
     pose = pose.with_overrides(
         x=_optional_float(context, "spawn_x"),
         y=_optional_float(context, "spawn_y"),

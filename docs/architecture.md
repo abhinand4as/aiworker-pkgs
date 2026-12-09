@@ -603,15 +603,20 @@ Launch arguments (entry point `bringup.launch.py`):
 
 ### 7.2 `ffw_isaac_navigation`
 
-`ament_cmake`, configuration and launch only.
+`ament_cmake`: configuration and launch, plus a small Python package that prepares parameter
+files and builds the nodes, so every launch file starts the stack the same way.
 
 ```text
 ffw_isaac_navigation/
+├── ffw_isaac_navigation/
+│   ├── nav_params.py             overrides, sim-time check, map lookup, world-frame map origin
+│   ├── stack.py                  the nodes: slam, localization, nav2, wait_for_robot, rviz
+│   └── launching.py              launch-argument parsing, spawn pose (via ffw_isaac_bringup)
 ├── launch/
 │   ├── slam.launch.py            slam_toolbox online async, mapping mode
 │   ├── localization.launch.py    map_server + AMCL against maps/<world>.yaml or map:=
 │   ├── nav2.launch.py            planner, controller, smoother, velocity_smoother, behaviors,
-│   │                             bt_navigator, waypoint_follower, (collision_monitor), lifecycle
+│   │                             bt_navigator, waypoint_follower, lifecycle
 │   ├── nav_stack.launch.py       mode:=mapping|localization [+ nav:=true]  (no simulator)
 │   └── nav_sim.launch.py         ffw_isaac_bringup bringup + nav_stack + rviz   (entry point)
 ├── config/
@@ -620,18 +625,28 @@ ffw_isaac_navigation/
 │   ├── nav2_params.yaml          MPPI motion_model: Omni, footprint polygon, costmaps on /scan
 │   └── rviz/navigation.rviz
 ├── maps/                         one map per committed world (test_arena.{pgm,yaml}) + README
-├── scripts/save_map
+├── scripts/save_map, scripts/wait_for_robot.py
 └── test/
 ```
 
-- **Holonomic control**: MPPI with `motion_model: "Omni"` (start from upstream's
-  `navigation_mppi.yaml` critic set). Velocity smoother `max_velocity: [0.5, 0.5, 1.0]`, inside
-  the swerve controller's own limits.
-- **Footprint** polygon from the base mesh bounds (x -0.40..0.23, y -0.30..0.30, padded) instead of
-  upstream's `robot_radius: 0.4`, so the robot fits through doorways sideways.
-- **Mapping**: slam_toolbox async; lifecycle activation after a short delay (grove-g1 pattern);
-  `scan_topic: /scan`, `base_frame: base_link`, `max_laser_range: 20.0`, resolution 0.05.
-- **Localization**: AMCL omni model, `likelihood_field`, `set_initial_pose: true` from `spawn.yaml`.
+- **Holonomic control**: one MPPI controller with `motion_model: "Omni"` (upstream's
+  `OmniController` critic set) for every path, SmacPlanner2D, and Nav2's default behaviour trees.
+  Upstream's tree hands paths over 2 m to a car-like `CurveController` (vy 0.25, prefer forward);
+  that and its Reeds-Shepp hybrid planner are left out. Velocity smoother
+  `max_velocity: [0.5, 0.5, 1.0]`, inside the swerve controller's own limits; it is the stack's
+  only `/cmd_vel` writer (controller and behaviors publish `cmd_vel_nav`; no collision_monitor).
+- **Footprint** polygon from the base mesh bounds (x -0.40..0.23, y -0.30..0.30, padded;
+  `robot_spec.BASE_FOOTPRINT`) instead of upstream's `robot_radius: 0.44`, so the robot fits
+  through doorways sideways.
+- **Startup**: the stack waits for `wait_for_robot.py` (`/clock`, TF `odom -> base_link`, `/scan`).
+  slam_toolbox, map_server + AMCL and Nav2 each run under a Nav2 lifecycle manager (upstream's
+  launch-event activation of slam_toolbox lost a discovery race here).
+- **Mapping**: slam_toolbox async; `scan_topic: /scan`, `base_frame: base_link`,
+  `max_laser_range: 20.0`, resolution 0.05.
+- **Maps are in the world frame**: `save_map` shifts slam_toolbox's origin (the pose mapping
+  started from) by the spawn pose, so map coordinates are Isaac world coordinates.
+- **Localization**: AMCL omni model, `likelihood_field`, `set_initial_pose: true` with the spawn
+  pose from `spawn.yaml` (shared with `sim.launch.py` through `ffw_isaac_bringup.spawn.resolve`).
 - `use_sim_time: true` everywhere, enforced by a test; `params_overrides` JSON launch argument.
 
 ### 7.3 `ffw_isaac_moveit_config`
