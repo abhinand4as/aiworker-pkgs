@@ -1,7 +1,8 @@
 """OmniGraphs the sim app builds in Python, so each graph is reviewable in a diff (architecture 7.1.4).
 
-`clock` (Phase 4) and `gt_odom` (Phase 5); the IMU comes in Phase 6. No graph here publishes TF
-(invariant 5): odom -> base_link belongs to swerve_drive_controller.
+`clock` (Phase 4), `gt_odom` (Phase 5) and `imu` (Phase 6), all on every physics step. The lidar
+graphs tick per rendered frame and live with their prims in sensors.py. No graph here publishes
+TF (invariant 5): odom -> base_link belongs to swerve_drive_controller.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import node_types as nt
 GRAPHS_ROOT = "/World/Graphs"
 CLOCK_GRAPH = f"{GRAPHS_ROOT}/clock"
 GT_ODOM_GRAPH = f"{GRAPHS_ROOT}/gt_odom"
+IMU_GRAPH = f"{GRAPHS_ROOT}/imu"
 
 # Ground truth for tests and RViz (architecture 8.1). Not a TF source and never an input to the
 # robot's own stack.
@@ -105,3 +107,43 @@ def build_gt_odom(chassis_prim: str) -> str:
         },
     )
     return GT_ODOM_GRAPH
+
+
+def build_imu(imu_prim: str, topic: str, frame_id: str) -> str:
+    """sensor_msgs/Imu from the IsaacImuSensor at `imu_prim` on every physics step (200 Hz).
+
+    Linear acceleration includes gravity (readGravity true), as a real IMU and Gazebo's report
+    it: +9.81 m/s^2 on z at rest. Stamped with simulation time, like /clock. Wiring as Isaac's
+    test_imu_sensor_ogn.py (IsaacReadIMU) plus ROS2PublishImu's inputs; verified on Isaac Sim
+    6.2.0.
+    """
+    import omni.graph.core as og
+    import usdrt.Sdf
+
+    keys = og.Controller.Keys
+    og.Controller.edit(
+        _physics_step_graph(IMU_GRAPH),
+        {
+            keys.CREATE_NODES: [
+                ("step", nt.ON_PHYSICS_STEP),
+                ("sim_time", nt.READ_SIMULATION_TIME),
+                ("read", nt.READ_IMU),
+                ("publish", nt.PUBLISH_IMU),
+            ],
+            keys.SET_VALUES: [
+                ("read.inputs:imuPrim", [usdrt.Sdf.Path(imu_prim)]),
+                ("read.inputs:readGravity", True),
+                ("publish.inputs:topicName", topic),
+                ("publish.inputs:frameId", frame_id),
+            ],
+            keys.CONNECT: [
+                ("step.outputs:step", "read.inputs:execIn"),
+                ("read.outputs:execOut", "publish.inputs:execIn"),
+                ("read.outputs:orientation", "publish.inputs:orientation"),
+                ("read.outputs:linAcc", "publish.inputs:linearAcceleration"),
+                ("read.outputs:angVel", "publish.inputs:angularVelocity"),
+                ("sim_time.outputs:simulationTime", "publish.inputs:timeStamp"),
+            ],
+        },
+    )
+    return IMU_GRAPH

@@ -7,6 +7,7 @@ status changed.
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-control-backend.md) | Control backend: in-process `isaacsim.ros2.control` | accepted (2026-12-08, Phase 4 gate) |
+| [0002](0002-lidar-fov-crop.md) | 270 deg lidars: simulate a full turn, crop in ROS | accepted (2026-12-08, Phase 6) |
 
 ## Template
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
 from ffw_isaac_bringup import spawn
 
@@ -12,33 +13,48 @@ from ffw_isaac_bringup import spawn
 def test_shipped_worlds_load(pkg_src: Path) -> None:
     worlds = sorted(p.stem for p in (pkg_src / "worlds").glob("*.usda"))
     assert worlds, "no worlds/*.usda"
+    data = yaml.safe_load((pkg_src / "config" / "isaac" / "spawn.yaml").read_text())
+    assert set(data["worlds"]) == set(worlds), "one spawn.yaml entry per shipped world"
     for world in worlds:
-        s = spawn.load(pkg_src / "config" / "isaac" / "spawn.yaml", world)
-        assert s.z == 0.0, "the drop test settles base_link at z ~ 0"
+        for name, s in spawn.presets(data, world).items():
+            assert s.z == 0.0, f"{world}.{name}: the drop test settles base_link at z ~ 0"
 
 
-def test_values_and_overrides() -> None:
-    data = {"worlds": {"w": {"base": {"x": 1, "yaw": 0.5}, "joints": {"lift_joint": 0.1}}}}
+def test_values_overrides_and_presets() -> None:
+    data = {
+        "worlds": {
+            "w": {
+                "default": {"base": {"x": 1, "yaw": 0.5}, "joints": {"lift_joint": 0.1}},
+                "other": {"base": {"y": -2}},
+            }
+        }
+    }
     s = spawn.parse(data, "w")
     assert (s.x, s.y, s.z, s.yaw, s.joints) == (1.0, 0.0, 0.0, 0.5, {"lift_joint": 0.1})
     o = s.with_overrides(y=2.0)
     assert (o.x, o.y, o.yaw) == (1.0, 2.0, 0.5)
     assert s.with_overrides() == s
+    assert spawn.parse(data, "w", "other") == spawn.Spawn(y=-2.0)
 
 
 @pytest.mark.parametrize(
-    ("data", "message"),
+    ("data", "preset", "message"),
     [
-        ({}, "worlds"),
-        ({"worlds": {"other": {}}}, "no entry for world 'w'"),
-        ({"worlds": {"w": {"pose": {}}}}, "unknown keys"),
-        ({"worlds": {"w": {"base": {"roll": 0}}}}, "keys must be"),
-        ({"worlds": {"w": {"base": {"x": "1"}}}}, "finite number"),
-        ({"worlds": {"w": {"base": {"x": float("nan")}}}}, "finite number"),
-        ({"worlds": {"w": {"joints": {"arm_l_joint9": 0}}}}, "arm_l_joint9"),
-        ({"worlds": {"w": {"joints": {"gripper_l_joint2": 0}}}}, "mimic followers"),
+        ({}, "default", "worlds"),
+        ({"worlds": {"other": {"default": {}}}}, "default", "no entry for world 'w'"),
+        ({"worlds": {"w": {"table": {}}}}, "table", "needs a 'default' preset"),
+        ({"worlds": {"w": {"default": {}}}}, "table", "no spawn preset 'table'"),
+        ({"worlds": {"w": {"default": {"pose": {}}}}}, "default", "unknown keys"),
+        ({"worlds": {"w": {"default": [1]}}}, "default", "must be a mapping"),
+        ({"worlds": {"w": {"default": {"base": {"roll": 0}}}}}, "default", "keys must be"),
+        ({"worlds": {"w": {"default": {"base": {"x": "1"}}}}}, "default", "finite number"),
+        ({"worlds": {"w": {"default": {"base": {"x": float("nan")}}}}}, "default", "finite"),
+        ({"worlds": {"w": {"default": {"joints": {"arm_l_joint9": 0}}}}}, "default", "joint9"),
+        ({"worlds": {"w": {"default": {"joints": {"gripper_l_joint2": 0}}}}}, "default", "mimic"),
+        # A bad preset fails even when another one is requested: the whole world is validated.
+        ({"worlds": {"w": {"default": {}, "x": {"base": {"z": "a"}}}}}, "default", "worlds.w.x"),
     ],
 )
-def test_malformed_is_rejected(data: dict, message: str) -> None:
+def test_malformed_is_rejected(data: dict, preset: str, message: str) -> None:
     with pytest.raises(spawn.SpawnError, match=message):
-        spawn.parse(data, "w")
+        spawn.parse(data, "w", preset)

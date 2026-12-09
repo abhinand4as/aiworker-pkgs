@@ -1,7 +1,9 @@
-"""Spawn pose and initial joints per world, from config/isaac/spawn.yaml.
+"""Spawn pose and initial joints per world and preset, from config/isaac/spawn.yaml.
 
-Validated on the ROS side, in sim.launch.py, so a typo in a joint name fails the launch with a
-message instead of an Isaac log line. Pure Python: Isaac's interpreter imports it too.
+Each world has named presets (every world has `default`; `test_arena` adds `table`), chosen with
+the `spawn` launch argument. Validated on the ROS side, in sim.launch.py, so a typo in a joint
+name fails the launch with a message instead of an Isaac log line. Pure Python: Isaac's
+interpreter imports it too.
 """
 
 from __future__ import annotations
@@ -12,11 +14,12 @@ from pathlib import Path
 
 from . import robot_spec as spec
 
+DEFAULT_PRESET = "default"
 _BASE_KEYS = ("x", "y", "z", "yaw")
 
 
 class SpawnError(ValueError):
-    """spawn.yaml is malformed or has no entry for the requested world."""
+    """spawn.yaml is malformed or has no entry for the requested world or preset."""
 
 
 @dataclass(frozen=True)
@@ -47,36 +50,54 @@ def _number(where: str, value: object) -> float:
     return float(value)
 
 
-def parse(data: dict, world: str) -> Spawn:
+def _parse_preset(where: str, entry: object) -> Spawn:
+    if entry is None:
+        entry = {}
+    if not isinstance(entry, dict):
+        raise SpawnError(f"{where} must be a mapping with 'base' and 'joints'")
+    unknown = set(entry) - {"base", "joints"}
+    if unknown:
+        raise SpawnError(f"{where}: unknown keys {sorted(unknown)}")
+    base = entry.get("base") or {}
+    if not isinstance(base, dict) or set(base) - set(_BASE_KEYS):
+        raise SpawnError(f"{where}.base: keys must be {list(_BASE_KEYS)}")
+    joints = entry.get("joints") or {}
+    if not isinstance(joints, dict):
+        raise SpawnError(f"{where}.joints must be a mapping")
+    unknown_joints = set(joints) - set(spec.CONTROLLABLE_JOINTS)
+    if unknown_joints:
+        raise SpawnError(
+            f"{where}.joints: {sorted(unknown_joints)} are not controllable SG2 joints "
+            "(mimic followers follow their leader)"
+        )
+    return Spawn(
+        **{k: _number(f"{where}.base.{k}", base.get(k, 0.0)) for k in _BASE_KEYS},
+        joints={j: _number(f"{where}.joints.{j}", v) for j, v in joints.items()},
+    )
+
+
+def presets(data: dict, world: str) -> dict[str, Spawn]:
+    """Every preset of `world`, validated."""
     worlds = data.get("worlds") if isinstance(data, dict) else None
     if not isinstance(worlds, dict) or not worlds:
         raise SpawnError("spawn.yaml needs a non-empty 'worlds' mapping")
     if world not in worlds:
         raise SpawnError(f"spawn.yaml has no entry for world '{world}' (has: {sorted(worlds)})")
-    entry = worlds[world] or {}
-    unknown = set(entry) - {"base", "joints"}
-    if unknown:
-        raise SpawnError(f"worlds.{world}: unknown keys {sorted(unknown)}")
-    base = entry.get("base") or {}
-    if set(base) - set(_BASE_KEYS):
-        raise SpawnError(f"worlds.{world}.base: keys must be {list(_BASE_KEYS)}")
-    joints = entry.get("joints") or {}
-    if not isinstance(joints, dict):
-        raise SpawnError(f"worlds.{world}.joints must be a mapping")
-    unknown_joints = set(joints) - set(spec.CONTROLLABLE_JOINTS)
-    if unknown_joints:
-        raise SpawnError(
-            f"worlds.{world}.joints: {sorted(unknown_joints)} are not controllable SG2 joints "
-            "(mimic followers follow their leader)"
-        )
-    return Spawn(
-        **{k: _number(f"worlds.{world}.base.{k}", base.get(k, 0.0)) for k in _BASE_KEYS},
-        joints={j: _number(f"worlds.{world}.joints.{j}", v) for j, v in joints.items()},
-    )
+    entry = worlds[world]
+    if not isinstance(entry, dict) or DEFAULT_PRESET not in entry:
+        raise SpawnError(f"worlds.{world} needs a '{DEFAULT_PRESET}' preset")
+    return {name: _parse_preset(f"worlds.{world}.{name}", e) for name, e in entry.items()}
 
 
-def load(path: str | Path, world: str) -> Spawn:
+def parse(data: dict, world: str, preset: str = DEFAULT_PRESET) -> Spawn:
+    known = presets(data, world)
+    if preset not in known:
+        raise SpawnError(f"world '{world}' has no spawn preset '{preset}' (has: {sorted(known)})")
+    return known[preset]
+
+
+def load(path: str | Path, world: str, preset: str = DEFAULT_PRESET) -> Spawn:
     import yaml
 
     with open(path) as f:
-        return parse(yaml.safe_load(f), world)
+        return parse(yaml.safe_load(f), world, preset)

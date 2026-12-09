@@ -36,8 +36,8 @@ Visualization Manager:
       Name: Scan
       Enabled: true
       Color Transformer: FlatColor
-      Color: 255; 0; 0
-      Size (m): 0.03
+      Color: 255; 190; 0
+      Size (m): 0.05
       Style: Points
       Topic:
         Depth: 5

@@ -22,7 +22,7 @@ if(BUILD_TESTING)
 
   # Tier 1: pure Python contract tests.
   foreach(_t description_variants controller_contract controllers_merge launch_args
-      gains_units gains_interfaces usd_cache spawn urdf_tree)
+      gains_units gains_interfaces usd_cache spawn urdf_tree sensors_spec worlds)
     ament_add_pytest_test(test_${_t} test/test_${_t}.py ENV ${_env} TIMEOUT 120)
   endforeach()
 
@@ -34,7 +34,8 @@ if(BUILD_TESTING)
 
   # Tier 3: Isaac Sim 6.2.0 + GPU, local only (dev.sh test-sim). One Isaac at a time; each suite
   # starts its own (test/sim_harness.py).
-  foreach(_t control_gate sim_topics swerve_drive odom_drift arm_tracking gripper_mimic)
+  foreach(_t control_gate sim_topics swerve_drive odom_drift arm_tracking gripper_mimic
+      scan_pipeline)
     add_launch_test(test/test_${_t}.launch.py TARGET test_${_t} TIMEOUT 400 ENV ${_env})
     set_tests_properties(test_${_t} PROPERTIES
       LABELS simulator RESOURCE_LOCK "isaac_sim;ros_graph" COST 50)

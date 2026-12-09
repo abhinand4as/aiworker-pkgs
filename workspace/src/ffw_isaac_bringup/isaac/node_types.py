@@ -6,8 +6,9 @@ file lives: `ROS2PublishClock` ships in `isaacsim.ros2.nodes` but registers as
 on the installed 6.2.0 (6.2.0-rc.14) with isaacsim.ros2.{core,bridge,nodes,control} enabled.
 verified on Isaac Sim 6.2.0.
 
-Ids for later phases (IMU, odometry, render products, lidar, cameras) are listed now so that one
-registry check covers them; graphs.py uses only what the current phase builds.
+RUN_ONE_SIMULATION_FRAME (Phase 6) was read from Isaac's own lidar graph builder
+(isaacsim.ros2.nodes impl/graph_api.py) and is checked by the same registry lookup. CAMERA_HELPER
+is listed for the camera backlog item; nothing builds it yet.
 
 Runs only under $ISAACSIM_PATH/python.sh, after the extensions are enabled.
 """
@@ -26,6 +27,8 @@ PUBLISH_IMU = "isaacsim.ros2.bridge.ROS2PublishImu"
 COMPUTE_ODOMETRY = "isaacsim.core.nodes.IsaacComputeOdometry"
 PUBLISH_ODOMETRY = "isaacsim.ros2.bridge.ROS2PublishOdometry"
 CREATE_RENDER_PRODUCT = "isaacsim.core.nodes.IsaacCreateRenderProduct"
+# Lets the render product be created once, on the first played frame, not on every tick.
+RUN_ONE_SIMULATION_FRAME = "isaacsim.core.nodes.OgnIsaacRunOneSimulationFrame"
 RTX_LIDAR_HELPER = "isaacsim.ros2.bridge.ROS2RtxLidarHelper"
 CAMERA_HELPER = "isaacsim.ros2.bridge.ROS2CameraHelper"
 
@@ -40,6 +43,7 @@ ALL = (
     COMPUTE_ODOMETRY,
     PUBLISH_ODOMETRY,
     CREATE_RENDER_PRODUCT,
+    RUN_ONE_SIMULATION_FRAME,
     RTX_LIDAR_HELPER,
     CAMERA_HELPER,
 )

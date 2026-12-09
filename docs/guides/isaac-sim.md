@@ -38,8 +38,10 @@ automatically by the launch when the URDF, meshes, importer, `import_robot.py` o
 ## Starting it
 
 ```bash
-ros2 launch ffw_isaac_bringup bringup.launch.py world:=empty            # Isaac UI + RViz
-ros2 launch ffw_isaac_bringup bringup.launch.py world:=empty teleop:=true headless:=true
+ros2 launch ffw_isaac_bringup bringup.launch.py                        # test_arena, Isaac UI + RViz
+ros2 launch ffw_isaac_bringup bringup.launch.py teleop:=true headless:=true
+ros2 launch ffw_isaac_bringup bringup.launch.py spawn:=table            # facing the table
+ros2 launch ffw_isaac_bringup bringup.launch.py world:=empty            # ground plane only
 ```
 
 `SIM READY` in the log means the Controller Manager is configured; the spawners then activate the
@@ -51,12 +53,14 @@ does not bring it back. Stop the launch with Ctrl-C and start it again.
 
 ## Worlds
 
-| World | Content | Spawn (`config/isaac/spawn.yaml`) |
+| World | Content | Spawn presets (`config/isaac/spawn.yaml`, `spawn:=`) |
 |---|---|---|
-| `empty` | ground plane and lights (`worlds/empty.usda`) | origin, all joints at 0 |
+| `test_arena` (default) | 12 x 10 m, walls, an inner wall with a 1.2 m doorway, four obstacles, a 0.75 m table with three graspable objects | `default` (-3, 0) facing the inner wall; `table` 0.6 m from the table |
+| `empty` | ground plane and lights | `default`: origin |
 
-`world:=<path>` loads any other USD; it must have a collider at `/World/Ground`. The test arena
-arrives in Phase 6.
+`world:=<path or URL>` loads any other USD, including environments from NVIDIA's 6.2 asset
+server; the robot starts at the origin unless `spawn_x/y/yaw` say otherwise. Details, the arena
+layout and its generator: [`worlds/README.md`](../../workspace/src/ffw_isaac_bringup/worlds/README.md).
 
 ## What Isaac publishes
 
@@ -65,11 +69,20 @@ arrives in Phase 6.
 | `/clock` | 200 Hz, every physics step | the only time source; every node runs with `use_sim_time: true` |
 | `/joint_states`, `/odom`, TF `odom -> base_link` | 100 Hz | from the controllers inside Isaac (`update_rate` 100) |
 | `/isaac/ground_truth/odom` | 200 Hz | the base's true pose and twist; for tests and RViz only, never TF |
+| `/isaac/scan_left_full`, `/isaac/scan_right_full` | 10 Hz | RTX lidars, full turn (960 beams); cropped in ROS to `/scan_left`, `/scan_right` (721 beams, +/-135 deg), merged into `/scan` ([ADR-0002](../decisions/0002-lidar-fov-crop.md)) |
+| `/imu` | 200 Hz | `imu_link`; linear acceleration includes gravity |
 
 Ground truth is the pose relative to where the robot spawned, which is also where
 `swerve_drive_controller` starts `/odom`, so both carry frame `odom` and compare directly. In
 RViz (`config/rviz/bringup.rviz`) ground truth is the green arrow trail and `/odom` the red one:
-they should overlap while driving.
+they should overlap while driving. `/scan` is drawn in amber: with fixed frame `odom` it should
+outline the arena and stay put while the robot drives (it moves only as far as `/odom` drifts).
+
+Sensors are defined in `config/isaac/sensors.yaml`. Isaac 6.2.0 publishes nothing from a rotary
+lidar whose valid window is narrower than 360 deg, so each lidar scans a full turn and a
+`laser_filters` chain crops it to upstream's 270 deg ([ADR-0002](../decisions/0002-lidar-fov-crop.md)).
+Two RTX behaviours to know: a scan with no return at all is not published, and a beam with no
+return reads -1 (the crop filter turns it into +inf).
 
 `/clock` ticks on physics steps, not app frames. On app frames (~60 Hz) the controllers' stamps
 were quantised to 15-20 ms and repeated (300 `/joint_states` messages, 180 distinct stamps in
@@ -77,13 +90,13 @@ were quantised to 15-20 ms and repeated (300 `/joint_states` messages, 180 disti
 
 ## Measured behaviour
 
-Dev machine: RTX 5070 Ti Laptop GPU, Isaac Sim 6.2.0-rc.14, headless, `world:=empty`, physics
-200 Hz CPU. Numbers come from the tier-3 suites (`./scripts/dev.sh test-sim ffw_isaac_bringup`),
+Dev machine: RTX 5070 Ti Laptop GPU, Isaac Sim 6.2.0-rc.14, headless, physics 200 Hz CPU,
+`world:=empty` unless the row says `test_arena`. Numbers come from the tier-3 suites (`./scripts/dev.sh test-sim ffw_isaac_bringup`),
 which print each value and write it to `<run_dir>/results.json`.
 
 | What | Measured | Criterion (test) |
 |---|---|---|
-| Real-time factor, idle | 1.23-1.31 | — (`test_sim_topics` reports it) |
+| Real-time factor, idle | 0.99 (`empty`) and 0.97-0.98 (`test_arena`) with the two lidars rendering; 1.23-1.31 in `empty` before them (Phase 5) | — (`test_sim_topics`, `test_scan_pipeline` report it) |
 | `/joint_states` | 100 Hz, all 31 movable joints | >= 50 Hz (`test_sim_topics`) |
 | Base height while idle | 0.0000 m span over 10 s | < 0.01 m |
 | `vx` 0.3 m/s for 5 s | 1.496 m (want 1.5) | within 15 %, drift < 0.10 m / 0.10 rad (`test_swerve_drive`) |
@@ -93,6 +106,12 @@ which print each value and write it to `<run_dir>/results.json`.
 | Arm JTC goal, worst joint | 0.0109-0.0112 rad (`arm_*_joint2`, gravity-loaded shoulder) | < 0.02 rad (`test_arm_tracking`) |
 | Lift JTC goal | 0.0028 m | < 0.005 m |
 | Gripper mimic followers | 0.0278-0.0358 rad worst | within 0.05 rad in 2 s (`test_gripper_mimic`) |
+| `/scan_left`, `/scan_right` (`test_arena`) | 10.00 Hz, 721 beams, +/-135.0 deg | 10 +/- 1 Hz (`test_scan_pipeline`) |
+| `/scan` | 10.00 Hz, `base_link` | >= 9 Hz |
+| Arena walls from the default spawn (ahead/behind/left/right) | 3.898-3.901 / 2.997-2.999 / 5.000-5.001 / 4.999-5.000 m (want 3.9 / 3.0 / 5.0 / 5.0) | +/- 0.05 m |
+| Nearest `/scan` point to the footprint | 2.570 m (the nearest wall: no self-returns) | > 0.25 m |
+| Range ahead after a 1 m drive vs ground truth | 1.042 m shorter for 1.043 m travelled | +/- 0.05 m |
+| `/imu` at rest | 200.0 Hz, z 9.810 m/s^2, gyro < 0.0031 rad/s | >= 180 Hz, 9.81 +/- 0.1 |
 
 Known limitations:
 
@@ -132,7 +151,7 @@ A position-commanded joint needs stiffness > 0; a velocity-commanded one stiffne
 
 ```bash
 ./scripts/dev.sh build ffw_isaac_bringup
-./scripts/dev.sh test-sim ffw_isaac_bringup          # all tier-3 suites, about 5 min
+./scripts/dev.sh test-sim ffw_isaac_bringup          # all tier-3 suites, about 6.5 min
 cd workspace && colcon test --packages-select ffw_isaac_bringup --ctest-args -R test_swerve_drive
 ```
 
@@ -155,4 +174,8 @@ Each suite starts its own Isaac; never run two at once (they share the ROS graph
 | No `/isaac/ground_truth/odom` | Isaac log: "OnSimulationStep node detected in a non on-demand Graph" means a physics-step graph lost its on-demand pipeline (`isaac/graphs.py`) |
 | Odd numbers in a measurement | a second simulator still running: `pgrep -fa sim_app.py`, then kill it |
 | Everything stopped after pressing Stop | expected: the Controller Manager is torn down; restart the launch |
+| No `/isaac/scan_*_full` | the timeline must have a range (`sim_app.py` logs when it authors one); a world with nothing within 20 m of the lidar plane (0.344 m) publishes no scan at all; headless still renders, but check `nvidia-smi` |
+| `/isaac/scan_*_full` but no `/scan_left` | `ros-jazzy-laser-filters` installed? the `lidar_*_fov_crop` nodes in the launch log |
+| `/scan` in RViz or a script shows nothing | `/scan` is best-effort (sensor-data QoS); subscribe best-effort |
+| `/scan` shows the robot itself | the crop bounds (`sensors.yaml` `fov_deg`): each lidar's rear ~67 deg looks into the body |
 | Nav2 TF timeouts (Phase 7) | a node without `use_sim_time: true` |

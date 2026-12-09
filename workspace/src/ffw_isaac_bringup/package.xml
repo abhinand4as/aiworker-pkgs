@@ -17,6 +17,7 @@
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>controller_manager_msgs</exec_depend>
   <exec_depend>dual_laser_merger</exec_depend>
+  <exec_depend>laser_filters</exec_depend>
   <exec_depend>ffw_bringup</exec_depend>
   <exec_depend>ffw_description</exec_depend>
   <exec_depend>ffw_swerve_drive_controller</exec_depend>

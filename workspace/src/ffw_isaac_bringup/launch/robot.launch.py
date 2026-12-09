@@ -5,6 +5,10 @@ Phase 4); the spawners wait until wait_for_sim sees /clock advancing and the man
 `hardware:=mock` runs ros2_control_node with mock_components instead, so the same controllers and
 YAML run without a simulator (tier-2 tests, quick checks).
 
+Scans: Isaac publishes each lidar's full turn on its `isaac_topic` (config/isaac/sensors.yaml);
+one laser_filters chain per lidar crops it to upstream's 270 deg on /scan_left, /scan_right
+(docs/decisions/0002-lidar-fov-crop.md), and dual_laser_merger merges those into /scan.
+
 Jazzy's ros2_control_node reads its URDF only from /robot_description, so in mock mode
 robot_state_publisher publishes description.for_mock(): identical links and joints, only the
 <hardware> plugin differs.
@@ -28,7 +32,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-from ffw_isaac_bringup import controllers, description, robot_spec as spec
+from ffw_isaac_bringup import controllers, description, robot_spec as spec, sensors_spec
 
 PACKAGE = "ffw_isaac_bringup"
 HARDWARE_CHOICES = ("isaac", "mock")
@@ -56,6 +60,24 @@ LASER_MERGER_PARAMS = {
     "enable_shadow_filter": True,
     "enable_average_filter": True,
 }
+
+
+def _crop_filters(share: str, use_sim_time: bool) -> list[Node]:
+    sensors = sensors_spec.load(os.path.join(share, "config", "isaac", "sensors.yaml"))
+    return [
+        Node(
+            package="laser_filters",
+            executable="scan_to_scan_filter_chain",
+            name=f"{lidar.name}_fov_crop",
+            parameters=[
+                sensors_spec.crop_filter_params(lidar.profile),
+                {"use_sim_time": use_sim_time},
+            ],
+            remappings=[("scan", lidar.isaac_topic), ("scan_filtered", lidar.topic)],
+            output="screen",
+        )
+        for lidar in sensors.lidars
+    ]
 
 
 def _spawner(names: tuple[str, ...], use_sim_time: bool) -> Node:
@@ -142,6 +164,8 @@ def _setup(context: LaunchContext) -> list:
         actions += [wait, _after(wait, jsb_spawner)]
     actions.append(_after(jsb_spawner, motion_spawner))
 
+    if hardware == "isaac":
+        actions += _crop_filters(share, use_sim_time)
     actions.append(
         Node(
             package="dual_laser_merger",

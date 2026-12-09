@@ -4,7 +4,8 @@ Started by launch/sim.launch.py as `$ISAACSIM_PATH/python.sh sim_app.py ...` fro
 system Jazzy and our overlay sourced (architecture 5), so the Controller Manager loads
 ffw_swerve_drive_controller from the overlay. Sequence (architecture 7.1.2): SimulationApp ->
 extensions and node-type check -> world + physics scene -> robot reference, spawn pose, drive
-gains -> clock, gt_odom and ros2_control graphs -> Play -> step until SIGINT/SIGTERM.
+gains -> sensors (two RTX 2D lidars, IMU) -> clock, gt_odom, imu and ros2_control graphs -> Play
+-> step until SIGINT/SIGTERM.
 
 What it deliberately does not do: command joints (only controllers do, invariant 2), publish TF
 or /robot_description, or start controllers (spawners do, from ROS).
@@ -56,9 +57,13 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--robot-usd", required=True, help="robot USD (robot_usd.resolve())")
     p.add_argument("--controllers", required=True, help="merged controller YAML for this run")
     p.add_argument("--headless", action="store_true")
-    p.add_argument("--cameras", action="store_true", help="accepted; sensors arrive in Phase 6")
+    p.add_argument("--cameras", action="store_true", help="accepted; cameras are plan backlog 1")
     p.add_argument("--spawn", required=True, help="JSON: spawn.Spawn fields (validated by launch)")
-    p.add_argument("--config-dir", default=str(config), help="holds physics.yaml, drive_gains.yaml")
+    p.add_argument(
+        "--config-dir",
+        default=str(config),
+        help="holds physics.yaml, drive_gains.yaml, sensors.yaml",
+    )
     p.add_argument("--status-file", default="", help="JSON status, rewritten as the sim runs")
     return p.parse_args(argv)
 
@@ -102,8 +107,17 @@ def setup_world(args: argparse.Namespace, physics: dict) -> None:
 
     scene = physics["scene"]
     stage = api.open_world(args.world)
+    old_range = api.ensure_time_code_range()
+    if old_range is not None:
+        log(
+            f"timeline range {old_range} extended to {api.END_TIME_CODE:g} codes: a looping "
+            "timeline stops RTX lidars"
+        )
     api.author_physics_scene(stage, PHYSICS_SCENE, scene["physics_hz"], scene["gravity_mps2"])
-    api.bind_physics_material(stage, GROUND_COLLIDER, GROUND_MATERIAL, scene["ground_material"])
+    if stage.GetPrimAtPath(GROUND_COLLIDER):
+        api.bind_physics_material(stage, GROUND_COLLIDER, GROUND_MATERIAL, scene["ground_material"])
+    else:  # a world from elsewhere (worlds/README.md): its floor keeps its own material
+        log(f"world has no {GROUND_COLLIDER}: physics.yaml ground_material not applied")
     api.setup_simulation(scene["physics_hz"], scene["device"])
 
 
@@ -134,6 +148,20 @@ def setup_robot(args: argparse.Namespace, config: Path):
     return robot
 
 
+def setup_sensors(robot, config: Path) -> None:
+    import graphs
+    import sensors
+
+    from ffw_isaac_bringup import sensors_spec
+
+    spec = sensors_spec.load(config / "sensors.yaml")
+    prims = sensors.build(robot, spec)
+    graphs.build_imu(prims["imu"], spec.imu.topic, spec.imu.link)
+    for lidar in spec.lidars:
+        log(f"{lidar.name}: {prims[lidar.name]} -> {lidar.isaac_topic} ({lidar.link})")
+    log(f"imu: {prims['imu']} -> {spec.imu.topic} ({spec.imu.link})")
+
+
 def run(args: argparse.Namespace, app, stop: dict) -> int:
     import control
     import graphs
@@ -148,10 +176,11 @@ def run(args: argparse.Namespace, app, stop: dict) -> int:
     physics = yaml.safe_load((config / "physics.yaml").read_text())
     status = Status(args.status_file)
 
-    api.enable_extensions(api.SIM_EXTENSIONS)
+    extensions = (*api.SIM_EXTENSIONS, *api.SENSOR_EXTENSIONS)
+    api.enable_extensions(extensions)
     app.update()
     node_types.verify()
-    for ext in api.SIM_EXTENSIONS:
+    for ext in extensions:
         log(f"extension {ext} {api.extension_version(ext)}")
     api.load_ros2_control_backend()
     for entry in api.prefer_sourced_ros():
@@ -161,6 +190,9 @@ def run(args: argparse.Namespace, app, stop: dict) -> int:
 
     setup_world(args, physics)
     robot = setup_robot(args, config)
+    setup_sensors(robot, config)
+    if args.cameras:
+        log("cameras:=true: cameras are not simulated yet (plan backlog 1); continuing without")
     graphs.build_clock()
     graphs.build_gt_odom(str(robot.links[spec.BASE_LINK].GetPath()))
     control.build_control_graph(ROBOT_PRIM, str(Path(args.controllers).resolve()))
