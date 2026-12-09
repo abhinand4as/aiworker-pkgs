@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Save slam_toolbox's /map as maps/<name>.{pgm,yaml}, moved into the world frame.
+
+Run while nav_sim.launch.py mode:=mapping is up:
+
+    ros2 run ffw_isaac_navigation save_map                      # maps/test_arena.{pgm,yaml}
+    ros2 run ffw_isaac_navigation save_map --name my_map --world empty
+
+slam_toolbox's map frame is where the robot stood when mapping started. This shifts the saved
+origin by that start pose (ffw_isaac_bringup's spawn.yaml for --world/--spawn, or --spawn-x/-y),
+so the committed map is in the world frame and every spawn pose is directly AMCL's initial pose
+(maps/README.md). Nav2 map files cannot rotate, so a run that started at a yaw other than 0 is
+refused.
+
+Writes into this package's source maps/ when installed with --symlink-install (the colcon default
+in dev.sh), else into --out-dir (default: the current directory).
+"""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+from ament_index_python.packages import get_package_share_directory
+
+from ffw_isaac_bringup import spawn
+from ffw_isaac_navigation import nav_params
+
+SAVE_TIMEOUT_S = 10.0  # map_saver_cli waits this long (s) for /map
+
+
+def _default_out_dir() -> Path:
+    # Symlink install: this file resolves into the package's source tree.
+    pkg = Path(__file__).resolve().parents[1]
+    if (pkg / "package.xml").is_file() and (pkg / "maps").is_dir():
+        return pkg / "maps"
+    return Path.cwd()
+
+
+def _start_pose(args: argparse.Namespace) -> spawn.Spawn:
+    spawn_yaml = (
+        Path(get_package_share_directory("ffw_isaac_bringup")) / "config" / "isaac" / "spawn.yaml"
+    )
+    return spawn.resolve(spawn_yaml, spawn.world_key(args.world), args.spawn).with_overrides(
+        x=args.spawn_x, y=args.spawn_y, yaw=args.spawn_yaw
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--world", default="test_arena", help="world the map was built in")
+    parser.add_argument(
+        "--spawn", default=spawn.DEFAULT_PRESET, help="spawn preset mapping began at"
+    )
+    parser.add_argument("--spawn-x", type=float, help="start x in m (overrides the preset)")
+    parser.add_argument("--spawn-y", type=float, help="start y in m (overrides the preset)")
+    parser.add_argument("--spawn-yaw", type=float, help="start yaw in rad (must be 0)")
+    parser.add_argument("--name", help="file name without extension; default: the world's")
+    parser.add_argument("--out-dir", type=Path, help="default: this package's maps/")
+    args = parser.parse_args()
+
+    name = args.name or spawn.world_key(args.world)
+    out_dir = (args.out_dir or _default_out_dir()).resolve()
+    start = _start_pose(args)
+
+    with tempfile.TemporaryDirectory(prefix="aiw_save_map_") as tmp:
+        stem = Path(tmp) / name
+        cmd = [
+            "ros2", "run", "nav2_map_server", "map_saver_cli",
+            "-f", str(stem),
+            "--fmt", "pgm",
+            "--ros-args",
+            "-p", "use_sim_time:=true",
+            "-p", f"save_map_timeout:={SAVE_TIMEOUT_S}",
+            "-p", "map_subscribe_transient_local:=true",
+        ]  # fmt: skip
+        result = subprocess.run(cmd, check=False)
+        saved = stem.with_suffix(".yaml")
+        if result.returncode != 0 or not saved.is_file():
+            print(f"save_map: map_saver_cli failed (exit {result.returncode})", file=sys.stderr)
+            return 1
+        meta = yaml.safe_load(saved.read_text())
+        mapped_origin = meta["origin"]
+        try:
+            meta["origin"] = nav_params.world_origin(mapped_origin, start.x, start.y, start.yaw)
+        except nav_params.NavParamsError as e:
+            print(f"save_map: {e}", file=sys.stderr)
+            return 1
+        meta["image"] = f"{name}.pgm"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(stem.with_suffix(".pgm"), out_dir / f"{name}.pgm")
+        header = (
+            f"# Built by slam_toolbox in world '{args.world}', mapping started at "
+            f"x {start.x}, y {start.y}, yaw {start.yaw}.\n"
+            f"# Origin moved from the run's map frame ({mapped_origin}) into the world frame by\n"
+            "# scripts/save_map, so spawn poses from spawn.yaml are AMCL initial poses here.\n"
+        )
+        (out_dir / f"{name}.yaml").write_text(header + yaml.safe_dump(meta, sort_keys=False))
+    print(f"save_map: wrote {out_dir / name}.{{pgm,yaml}}, origin {meta['origin']} (world frame)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
