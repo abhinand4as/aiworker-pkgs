@@ -25,4 +25,4 @@ ignore = [
 [lint.isort]
 combine-as-imports = true
 # Named, not inferred: ruff's guess from `src` changes with a package's directory layout.
-known-first-party = ["ffw_isaac_bringup", "ffw_isaac_navigation"]
+known-first-party = ["ffw_isaac_bringup", "ffw_isaac_navigation", "ffw_isaac_moveit_config"]

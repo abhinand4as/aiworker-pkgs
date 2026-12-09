@@ -1,0 +1,17 @@
+# Lets MoveIt Setup Assistant open this package for editing:
+#   ros2 launch moveit_setup_assistant setup_assistant.launch.py \
+#     package_path:=$(ros2 pkg prefix ffw_isaac_moveit_config)/share/ffw_isaac_moveit_config
+# Saving from the assistant rewrites config/ffw_sg2.srdf without our comments and with its own
+# collision matrix: prefer editing the SRDF by hand and re-running
+# tools/update_collision_matrix.py (README "Collision matrix").
+moveit_setup_assistant_config:
+  urdf:
+    package: ffw_description
+    relative_path: urdf/ffw_sg2_rev1_follower/ffw_sg2_follower.urdf.xacro
+    xacro_args: model:=ffw_sg2_rev1_follower use_sim:=true
+  srdf:
+    package: ffw_isaac_moveit_config
+    relative_path: config/ffw_sg2.srdf
+  package_settings:
+    author_name: abhinand4as
+    author_email: abhinand4as@gmail.com

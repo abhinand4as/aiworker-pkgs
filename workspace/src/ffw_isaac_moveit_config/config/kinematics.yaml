@@ -1,0 +1,27 @@
+# IK solvers per planning group. KDL as upstream (ffw_moveit_config config/common/kinematics.yaml);
+# TRAC-IK or pick_ik are later experiments (architecture 7.3).
+# Units: search resolution in rad, timeout in s.
+#
+# Differences from upstream: the arm+lift chains are added; `lift` is dropped because KDL needs a
+# chain and a one-joint group is not one (the plugin fails to initialise and move_group logs an
+# error at startup). both_arms has no solver of its own: MoveIt solves each arm with its subgroup's.
+arm_l:
+  kinematics_solver: kdl_kinematics_plugin/KDLKinematicsPlugin
+  kinematics_solver_search_resolution: 0.005
+  kinematics_solver_timeout: 0.005
+arm_r:
+  kinematics_solver: kdl_kinematics_plugin/KDLKinematicsPlugin
+  kinematics_solver_search_resolution: 0.005
+  kinematics_solver_timeout: 0.005
+arm_l_lift:
+  kinematics_solver: kdl_kinematics_plugin/KDLKinematicsPlugin
+  kinematics_solver_search_resolution: 0.005
+  kinematics_solver_timeout: 0.005
+arm_r_lift:
+  kinematics_solver: kdl_kinematics_plugin/KDLKinematicsPlugin
+  kinematics_solver_search_resolution: 0.005
+  kinematics_solver_timeout: 0.005
+head:
+  kinematics_solver: kdl_kinematics_plugin/KDLKinematicsPlugin
+  kinematics_solver_search_resolution: 0.005
+  kinematics_solver_timeout: 0.005

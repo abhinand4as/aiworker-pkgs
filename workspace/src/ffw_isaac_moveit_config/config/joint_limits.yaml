@@ -1,0 +1,119 @@
+# Planning limits on top of the URDF's (MoveIt takes position bounds from the URDF).
+# Units: rad/s and rad/s^2; m/s and m/s^2 for lift_joint.
+#
+# Seeded from upstream ffw_moveit_config config/sg2/joint_limits.yaml (every value below except the
+# gripper joints is upstream's). Added: gripper_{l,r}_joint1, which our gripper groups plan for;
+# velocity from the URDF <limit> (6.5 rad/s), acceleration as the arm joints. Without them time
+# parameterisation falls back to 1 rad/s^2 with a warning. Mimic followers need no entry.
+#
+# Position bounds: the URDF's, except where the robot rests on one. Isaac holds a joint on its hard
+# stop a hair outside the URDF bound (arm_l_joint2 at home read -2.0e-8 rad) and Jazzy's
+# CheckStartStateBounds rejects any excursion, so every plan from `home` failed with
+# START_STATE_INVALID (test_moveit_execute, 2026-12-09). Those bounds are widened by 0.001 rad
+# (0.001 m for the lift): arm joint2 and lift at `home`, gripper joint1 at `open`.
+# test_srdf_contract allows no other position override.
+#
+# Scaling 0.1 is upstream's: RViz's MotionPlanning panel and MoveGroup goals start at 10 % speed.
+default_velocity_scaling_factor: 0.1
+default_acceleration_scaling_factor: 0.1
+joint_limits:
+  arm_l_joint1:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_l_joint2:
+    min_position: -0.001
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_l_joint3:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_l_joint4:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_l_joint5:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_l_joint6:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_l_joint7:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_r_joint1:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_r_joint2:
+    max_position: 0.001
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_r_joint3:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_r_joint4:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_r_joint5:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_r_joint6:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  arm_r_joint7:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  head_joint1:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  head_joint2:
+    has_velocity_limits: true
+    max_velocity: 4.8
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  lift_joint:
+    max_position: 0.001
+    has_velocity_limits: true
+    max_velocity: 0.5
+    has_acceleration_limits: true
+    max_acceleration: 0.5
+  gripper_l_joint1:
+    min_position: -0.001
+    has_velocity_limits: true
+    max_velocity: 6.5
+    has_acceleration_limits: true
+    max_acceleration: 5.0
+  gripper_r_joint1:
+    min_position: -0.001
+    has_velocity_limits: true
+    max_velocity: 6.5
+    has_acceleration_limits: true
+    max_acceleration: 5.0
