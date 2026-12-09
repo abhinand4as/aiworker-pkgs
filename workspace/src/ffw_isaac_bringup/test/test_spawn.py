@@ -58,3 +58,17 @@ def test_values_overrides_and_presets() -> None:
 def test_malformed_is_rejected(data: dict, preset: str, message: str) -> None:
     with pytest.raises(spawn.SpawnError, match=message):
         spawn.parse(data, "w", preset)
+
+
+def test_resolve_known_and_unknown_worlds(pkg_src: Path, tmp_path: Path) -> None:
+    path = pkg_src / "config" / "isaac" / "spawn.yaml"
+    assert spawn.world_key("test_arena") == "test_arena"
+    assert spawn.world_key("/some/dir/test_arena.usda") == "test_arena"
+    assert spawn.world_key("https://host/Envs/warehouse.usd") == "warehouse"
+    assert spawn.resolve(path, "test_arena", "table").x == pytest.approx(3.1)
+    # A world spawn.yaml does not know starts at the origin, and only with the default preset.
+    assert spawn.resolve(path, "warehouse") == spawn.Spawn()
+    with pytest.raises(spawn.SpawnError, match="no presets"):
+        spawn.resolve(path, "warehouse", "table")
+    with pytest.raises(spawn.SpawnError, match="no entry"):
+        spawn.resolve(path, "warehouse", shipped=True)

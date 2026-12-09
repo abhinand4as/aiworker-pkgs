@@ -78,6 +78,11 @@ CAMERA_LINKS = ("zed_camera_link", "camera_left_link", "camera_right_link")
 END_EFFECTOR_LINKS = ("end_effector_l_link", "end_effector_r_link")
 REQUIRED_LINKS = (BASE_LINK, *LIDAR_LINKS, IMU_LINK, *CAMERA_LINKS, *END_EFFECTOR_LINKS)
 
+# Base footprint polygon in base_link (m): the base mesh bounds (x -0.40..0.23, y -0.30..0.30)
+# padded (architecture 7.2). Nav2's costmaps use it (ffw_isaac_navigation test_frames_contract) and
+# the test arena's spawn clearances are checked against it (test_worlds).
+BASE_FOOTPRINT = ((0.25, 0.32), (0.25, -0.32), (-0.42, -0.32), (-0.42, 0.32))
+
 # Controllers we spawn, in order. Each stage starts only after the previous one succeeded.
 JOINT_STATE_BROADCASTER = "joint_state_broadcaster"
 MOTION_CONTROLLERS = (

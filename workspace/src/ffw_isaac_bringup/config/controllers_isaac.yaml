@@ -4,3 +4,15 @@
   controller_manager:
     ros__parameters:
       use_sim_time: true   # upstream ships False for the real robot; Isaac owns /clock here
+
+/**:
+  swerve_drive_controller:
+    ros__parameters:
+      # Upstream sets neither, so ffw_swerve_drive_controller's defaults apply: 0.1 m/s and
+      # 0.1 rad/s, applied to each /cmd_vel axis separately. Nav2's MPPI routinely commands less
+      # near obstacles and goals: (0.077, 0.056, 0.01) was zeroed outright and the SG2 stood 27 s
+      # in front of the doorway; (0.2, 0.09) became (0.2, 0), bending the path into the door
+      # frame (test_navigate_to_pose trace, 2026-12-09). 0.01 only drops solver noise.
+      # Real-robot note: the same Nav2 config would stall the same way on upstream's defaults.
+      linear_vel_deadband: 0.01    # m/s, per axis
+      angular_vel_deadband: 0.01   # rad/s
