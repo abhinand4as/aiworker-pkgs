@@ -12,8 +12,11 @@ Host-side scripts, run from anywhere in the repository.
 | `demos/mapping.sh` | Isaac (test arena) + slam_toolbox + RViz + teleop; then `ros2 run ffw_isaac_navigation save_map`. Extra arguments go to `nav_sim.launch.py`. |
 | `demos/navigation.sh` | Isaac (test arena) + AMCL on the committed map + Nav2 + RViz; goals from RViz. |
 | `demos/moveit.sh` | Isaac (test arena, robot at the table) + move_group + RViz MotionPlanning. Extra arguments go to `moveit_sim.launch.py` (`hardware:=mock`: no simulator). |
+| `demos/nav-and-moveit.sh` | One stack: Isaac (test arena) + AMCL + Nav2 + move_group + one RViz with the Nav2 panel and MotionPlanning (`demos/nav_and_moveit.launch.py`, `demos/nav_and_moveit.rviz`). Drive to the table, then plan the arms; the script's header lists the steps. |
 
-Planned: `lib/panes.sh` and `demos/nav-and-moveit.sh` (Phase 9).
+Each demo is one `ros2 launch` process, so Ctrl-C stops all of it. The combined demo's launch file
+lives here rather than in a package: navigation and MoveIt do not depend on each other, and a
+package that owns combined runs arrives with the first application (architecture 4).
 
 ## Why Isaac must start from a sourced shell
 
