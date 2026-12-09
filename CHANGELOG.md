@@ -106,6 +106,10 @@ Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
 
 ### Changed
 
+- CI runs in a prebuilt image (`.github/ci/Dockerfile`: `ros:jazzy` + everything `setup.sh`
+  installs) on GHCR, rebuilt only when its inputs change or a month passes, and caches compiler
+  output with ccache. Each run used to spend about 14 of its 22 minutes installing 1,152 apt
+  packages and 6 building from scratch.
 - `ffw_isaac_bringup`: arm DY-70 drives (`arm_[lr]_joint[3-6]`) 600/20 -> 1500/32 N·m/rad: the
   forearm held horizontal sagged 0.027 rad below MoveIt's `ready` pose (limit 0.02); now the
   worst arm error there is 0.012 rad, on the shoulder.
