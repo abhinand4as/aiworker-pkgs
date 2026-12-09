@@ -1,7 +1,7 @@
 # Getting started
 
 From a clean machine to the SG2 standing in Isaac Sim with its controllers running, then mapping
-and navigating the test arena. Phase 8 extends this guide with the MoveIt demo.
+mapping and navigating the test arena, and planning arm motions with MoveIt.
 
 ## Requirements
 
@@ -140,6 +140,18 @@ A map of `test_arena` is already committed, so the navigation demo works without
 The SG2 strafes to goals beside it and passes the 1.2 m doorway. Walkthrough, the world-frame
 convention of saved maps, tuning and troubleshooting:
 [mapping-and-navigation.md](mapping-and-navigation.md).
+
+## 9. Plan arm motions with MoveIt
+
+```bash
+./scripts/demos/moveit.sh                  # Isaac (robot at the table) + move_group + RViz
+./scripts/demos/moveit.sh hardware:=mock   # the same without a simulator
+```
+
+In RViz's MotionPlanning panel pick a Planning Group (`arm_l`, `gripper_l`, `both_arms`, ...),
+choose a Goal State (`ready`, `home`, `open`, `close`) or drag the marker, then Plan & Execute.
+move_group starts once the controllers are active, about 35 s after launch. Walkthrough, measured
+tracking and troubleshooting: [moveit.md](moveit.md).
 
 ## Troubleshooting
 
