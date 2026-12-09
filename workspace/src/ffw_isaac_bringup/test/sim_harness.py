@@ -48,13 +48,13 @@ from sensor_msgs.msg import JointState
 from tf2_ros import Buffer, TransformListener
 from trajectory_msgs.msg import JointTrajectoryPoint
 
-from ffw_isaac_bringup import robot_spec as spec
+from ffw_isaac_bringup import robot_spec as spec, robot_usd
 
 PACKAGE = "ffw_isaac_bringup"
 GT_ODOM_TOPIC = "/isaac/ground_truth/odom"  # isaac/graphs.py GT_ODOM_TOPIC
 
-# Wall seconds for Isaac to start, (re)import the robot if stale, and the spawners to finish.
-# Measured: ~35 s with a cached USD; an import adds ~21 s.
+# Wall seconds for Isaac to start and the spawners to finish. Measured: ~35 s. The USD import
+# (~21 s, more on a clean clone) runs earlier, in ensure_robot_usd().
 STARTUP_TIMEOUT_S = 240.0
 CALL_TIMEOUT_S = 15.0  # wall
 # A stalled /clock must fail a wait, not hang it: wall guard = this + WALL_PER_SIM_S * sim span.
@@ -67,8 +67,20 @@ def new_run_dir(suite: str) -> Path:
     return Path(tempfile.mkdtemp(prefix=f"aiw_{suite}_"))
 
 
+def ensure_robot_usd() -> None:
+    """Import the robot USD now if the cache does not have it.
+
+    launch_testing gives a launch 15 s to reach ReadyToTest, and sim.launch.py imports a stale
+    USD before it starts anything: on a clean clone the first suite (test_control_gate) timed out
+    in its import and no test ran. generate_test_description() runs before that clock starts, so
+    importing here leaves the launch a cache hit.
+    """
+    robot_usd.ensure()
+
+
 def bringup_description(run_dir: Path, **args: str) -> LaunchDescription:
     """bringup.launch.py world:=empty, headless, no RViz, plus ReadyToTest."""
+    ensure_robot_usd()
     share = get_package_share_directory(PACKAGE)
     launch_args = {"world": "empty", "headless": "true", "rviz": "false", "run_dir": str(run_dir)}
     launch_args.update(args)

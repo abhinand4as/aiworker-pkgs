@@ -73,6 +73,7 @@ def spawn_pose(preset: str = spawn_mod.DEFAULT_PRESET) -> h.Pose2D:
 
 def nav_sim_description(run_dir: Path, **args: str) -> LaunchDescription:
     """nav_sim.launch.py in test_arena, headless, no RViz, plus ReadyToTest."""
+    h.ensure_robot_usd()
     share = get_package_share_directory(PACKAGE)
     launch_args = {"world": WORLD, "headless": "true", "rviz": "false", "run_dir": str(run_dir)}
     launch_args.update(args)
