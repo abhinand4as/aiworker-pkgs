@@ -13,6 +13,19 @@ Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
 
 ### Added
 
+- `ffw_isaac_navigation` (Phase 7): mapping, localization and holonomic Nav2. `nav_sim.launch.py`
+  (bringup + stack + RViz; `mode:=mapping|localization`, `nav:=`, `map:=`, `params_overrides`)
+  over `nav_stack.launch.py`, `slam.launch.py`, `localization.launch.py`, `nav2.launch.py`.
+  slam_toolbox async, AMCL omni model and Nav2 (SmacPlanner2D, one MPPI `Omni` controller,
+  velocity smoother as the only `/cmd_vel` writer), seeded from upstream `ffw_navigation`; the
+  SG2 footprint polygon replaces upstream's 0.44 m radius. Every node waits for
+  `wait_for_robot.py` and runs under a Nav2 lifecycle manager. `scripts/save_map` saves maps in
+  the world frame, so spawn poses are AMCL initial poses; `maps/test_arena.{pgm,yaml}` committed.
+  `scripts/demos/{mapping,navigation}.sh`, `docs/guides/mapping-and-navigation.md`. Tests
+  `test_sim_time_everywhere`, `test_frames_contract`, `test_nav_params`, `test_launch_args`
+  (tier 1), `test_slam_map`, `test_navigate_to_pose`, `test_holonomic_goal` (tier 3).
+- `ffw_isaac_bringup`: `spawn.resolve()` and `spawn.world_key()` (moved from `sim.launch.py`, now
+  shared with navigation); `robot_spec.BASE_FOOTPRINT` (from `tools/build_test_arena.py`).
 - `ffw_isaac_bringup` (Phase 6): sensors and the test arena. Two RTX 2D lidars and an IMU from
   `config/isaac/sensors.yaml` (`sensors_spec.py`, `isaac/sensors.py`, `imu` graph). Isaac 6.2.0
   publishes nothing from a partial rotary window, so each lidar scans a full turn on
@@ -80,6 +93,11 @@ Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
 
 ### Changed
 
+- `ffw_isaac_bringup` `controllers_isaac.yaml`: `swerve_drive_controller` `linear_vel_deadband`
+  and `angular_vel_deadband` 0.1 -> 0.01 (upstream leaves the controller's defaults). The
+  controller zeroes each `/cmd_vel` axis below its deadband, so Nav2's slow commands near
+  obstacles and goals were dropped or bent: the SG2 stood 27 s in front of the test arena's
+  doorway. The same Nav2 setup would stall the same way on the real robot with upstream's values.
 - `drive_gains.yaml` `arm_dy80` (arm joints 1-2): stiffness 600 -> 1500 N*m/rad, damping 30 -> 50.
   cyclo_lab's values left the shoulder 0.0263 rad below a trajectory target under gravity (gate
   G6, limit 0.02); now 0.0110 rad.

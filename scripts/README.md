@@ -9,8 +9,10 @@ Host-side scripts, run from anywhere in the repository.
 | `sync-upstream.sh` | Move `ai_worker` to a ref (default: tip of `jazzy`), re-pin `workspace/deps.repos`, print changelog excerpts, then import, build and test. `--no-build` for a quick look. See [docs/guides/upstream-sync.md](../docs/guides/upstream-sync.md). |
 | `lib/env.sh` | Source it in every terminal: `/opt/ros/jazzy` + the workspace overlay, `ISAACSIM_PATH`, `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`; reports the Isaac version. bash and zsh. |
 | `lib/deps.sh` | The apt package list, the pinned ruff version and the supported Isaac version, shared by `setup.sh` and `dev.sh doctor`. |
+| `demos/mapping.sh` | Isaac (test arena) + slam_toolbox + RViz + teleop; then `ros2 run ffw_isaac_navigation save_map`. Extra arguments go to `nav_sim.launch.py`. |
+| `demos/navigation.sh` | Isaac (test arena) + AMCL on the committed map + Nav2 + RViz; goals from RViz. |
 
-Planned: `lib/panes.sh` and `demos/*.sh` (Phases 7-9).
+Planned: `lib/panes.sh` and `demos/{moveit,nav-and-moveit}.sh` (Phases 8-9).
 
 ## Why Isaac must start from a sourced shell
 
