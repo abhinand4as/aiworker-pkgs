@@ -18,8 +18,9 @@ from them. Each config file says where it differs from upstream and why.
 | [`config/sensors_3d.yaml`](config/sensors_3d.yaml) | — | empty: no octomap in v1 |
 | [`config/moveit.rviz`](config/moveit.rviz) | `config/common/moveit.rviz` | MotionPlanning on `arm_l`, `/scan` |
 
-Status: Phase 8. See [docs/guides/moveit.md](../../../docs/guides/moveit.md) for the walkthrough
-and measured numbers.
+Status: v0.1.0. See [docs/guides/moveit.md](../../../docs/guides/moveit.md) for the walkthrough
+and measured numbers. With Nav2 in the same stack and one RViz:
+[`scripts/demos/nav-and-moveit.sh`](../../../scripts/demos/nav-and-moveit.sh).
 
 ## Planning groups
 

@@ -7,12 +7,25 @@ Isaac Sim version it was tested against.
 
 ## [Unreleased]
 
-Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
-`workspace/deps.repos`: `dynamixel_hardware_interface` `1172ab0`, `robotis_hand` `7730b76`,
-`robotis_interfaces` `b69f9f5`, `cyclo_control` `878eff0`.
+## [0.1.0] - 2026-12-09
+
+First release: the SG2 in Isaac Sim with mapping, Nav2 navigation and MoveIt manipulation.
+
+Tested with: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6); **Isaac Sim 6.2.0** (build
+`6.2.0-rc.14+release.52805.02189a84.gl`, `isaacsim.ros2.control` 0.1.6); ROS 2 Jazzy on Ubuntu
+24.04. Dependencies pinned in `workspace/deps.repos`: `dynamixel_hardware_interface` `1172ab0`,
+`robotis_hand` `7730b76`, `robotis_interfaces` `b69f9f5`, `cyclo_control` `878eff0`.
 
 ### Added
 
+- Integration (Phase 9): `scripts/demos/nav-and-moveit.sh`, one stack with Isaac, AMCL, Nav2,
+  move_group and one RViz holding the Nav2 panel and MotionPlanning
+  (`scripts/demos/nav_and_moveit.launch.py`, `nav_and_moveit.rviz`); drive to the table, then
+  plan the arms. Two scripted runs: the table goal reached 0.047-0.059 m and 0.004-0.031 rad from
+  the pose by ground truth, then `arm_l`, `gripper_l` and `both_arms` goals all `SUCCESS`. Root
+  README rewritten for the release (what works, architecture diagram
+  `docs/media/architecture.svg` rendered from `architecture.dot`, demos, known limitations);
+  getting-started step 10.
 - `ffw_isaac_moveit_config` (Phase 8): MoveIt 2 for the SG2. `moveit_sim.launch.py` (bringup in
   `test_arena` at the `table` spawn + move_group + RViz MotionPlanning; `hardware:=mock` runs
   without a simulator) over `move_group.launch.py` and `moveit_rviz.launch.py`. Our SRDF seeded
@@ -134,3 +147,6 @@ Upstream: `ai_worker` `6e9f531` (`jazzy`, ffw 2.3.6). Dependencies pinned in
 - `dev.sh doctor` misread `git submodule status` (leading space stripped), reporting an in-sync
   submodule as differing.
 - `setup.sh` imported `deps.repos` with `--skip-existing`, so existing checkouts ignored new pins.
+
+[Unreleased]: https://github.com/abhinand4as/aiworker-pkgs/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/abhinand4as/aiworker-pkgs/releases/tag/v0.1.0

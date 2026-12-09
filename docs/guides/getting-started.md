@@ -1,7 +1,7 @@
 # Getting started
 
-From a clean machine to the SG2 standing in Isaac Sim with its controllers running, then mapping
-mapping and navigating the test arena, and planning arm motions with MoveIt.
+From a clean machine to the SG2 standing in Isaac Sim with its controllers running, then
+mapping and navigating the test arena, planning arm motions with MoveIt, and both together.
 
 ## Requirements
 
@@ -16,7 +16,7 @@ mapping and navigating the test arena, and planning arm motions with MoveIt.
 ## 1. Clone
 
 ```bash
-git clone --recurse-submodules <repo-url> aiworker-pkgs && cd aiworker-pkgs
+git clone --recurse-submodules https://github.com/abhinand4as/aiworker-pkgs.git && cd aiworker-pkgs
 ```
 
 `workspace/src/ai_worker` is ROBOTIS's `ai_worker` (branch `jazzy`) as a submodule pinned to one
@@ -49,7 +49,7 @@ packages that `rosdep install --from-paths workspace/src --ignore-src -s --rosdi
 ./scripts/dev.sh build
 ```
 
-Builds our `ffw_isaac_*` packages (once they exist) and the upstream packages they use
+Builds our `ffw_isaac_*` packages and the upstream packages they use
 (`ffw_description`, `ffw_bringup`, `ffw_swerve_drive_controller`, `ffw_moveit_config`,
 `ffw_navigation`) with their dependencies, `--symlink-install`, into `workspace/install`. Upstream
 `ffw_swerve_drive_controller` prints `-Wunused-result` warnings; they are upstream's and harmless.
@@ -152,6 +152,25 @@ In RViz's MotionPlanning panel pick a Planning Group (`arm_l`, `gripper_l`, `bot
 choose a Goal State (`ready`, `home`, `open`, `close`) or drag the marker, then Plan & Execute.
 move_group starts once the controllers are active, about 35 s after launch. Walkthrough, measured
 tracking and troubleshooting: [moveit.md](moveit.md).
+
+## 10. Navigate and manipulate in one stack
+
+```bash
+./scripts/demos/nav-and-moveit.sh
+```
+
+One Isaac, AMCL + Nav2 and move_group, with one RViz holding the Nav2 panel and MotionPlanning.
+Once move_group prints `You can start planning now!` (about 40 s):
+
+1. "Nav2 Goal" in front of the table (x 3.1, y 2.5, facing +x; the `table` spawn pose). From the
+   west room the SG2 passes the doorway and arrives in about a minute.
+2. In the Views panel, load the saved `Table` view.
+3. MotionPlanning: group `arm_l`, Goal State `ready`, Plan & Execute; then `gripper_l` `close` and
+   `open`, or `both_arms`.
+
+Plan arm motions while the base stands still: MoveIt plans in `base_link` and RViz draws it in
+`map`. Measured on the dev machine (twice): goal reached 0.047-0.059 m and 0.004-0.031 rad from the
+table pose by ground truth, then every MoveIt goal above `SUCCESS`.
 
 ## Troubleshooting
 

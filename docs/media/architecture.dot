@@ -1,0 +1,52 @@
+// The system overview of docs/architecture.md section 3, for the root README.
+// Regenerate after editing (Graphviz):  dot -Tsvg docs/media/architecture.dot -o docs/media/architecture.svg
+// Keep it in step with the mermaid diagram in architecture.md section 3, which is the reference.
+digraph aiworker {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=12, nodesep=0.25, ranksep=0.7, pad=0.2,
+         bgcolor="white", newrank=true, splines=true];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#ffffff",
+        color="#555555", margin="0.15,0.06"];
+  edge [fontname="Helvetica", fontsize=9, color="#555555", fontcolor="#333333"];
+
+  subgraph cluster_isaac {
+    label="Isaac Sim 6.2.0 process (python.sh sim_app.py, Jazzy + overlay sourced)";
+    style="rounded,filled"; fillcolor="#eef6e8"; color="#76b900"; fontcolor="#2f4d00";
+    PHYS [label="PhysX articulation\nffw_sg2 USD\n(imported from upstream URDF)"];
+    subgraph cluster_cm {
+      label="ROS2ControlManager (isaacsim.ros2.control)\nupstream controller YAML + our overlay";
+      style="rounded,filled"; fillcolor="#ffffff"; color="#76b900"; fontcolor="#2f4d00";
+      JSB [label="joint_state_broadcaster"];
+      JTC [label="arm_l / arm_r / head / lift\nJointTrajectoryController"];
+      SW  [label="swerve_drive_controller\n(ffw_swerve_drive_controller)"];
+    }
+    SENS [label="graphs: /clock, /imu,\n2x RTX 2D lidar,\nground-truth odom (no TF)"];
+  }
+
+  subgraph cluster_ros {
+    label="ROS 2 Jazzy processes (use_sim_time: true)";
+    style="rounded,filled"; fillcolor="#e8eff8"; color="#22314e"; fontcolor="#22314e";
+    RSP  [label="robot_state_publisher\n+ controller spawners"];
+    FILT [label="laser_filters (270 deg crop)\n+ dual_laser_merger"];
+    LOC  [label="slam_toolbox\nor AMCL + map_server"];
+    NAV  [label="Nav2 (MPPI Omni)"];
+    MG   [label="move_group (MoveIt 2)"];
+    RVIZ [label="RViz2\nNav2 panel + MotionPlanning"];
+  }
+
+  { rank=same; JSB; JTC; SW; SENS; }
+  { rank=same; RSP; FILT; }
+  { rank=same; LOC; MG; }
+
+  PHYS -> JSB [dir=both, color="#76b900"];
+  PHYS -> JTC [dir=both, label="read / write every\nphysics step (200 Hz)", color="#76b900"];
+  PHYS -> SW  [dir=both, color="#76b900"];
+  JSB  -> RSP [label="/joint_states"];
+  JSB  -> MG  [label="/joint_states"];
+  SENS -> FILT [label="/isaac/scan_*_full"];
+  FILT -> LOC [label="/scan"];
+  LOC  -> NAV [label="TF map -> odom, /map"];
+  SW   -> NAV [dir=both, label="/cmd_vel to the controller;\n/odom, TF odom -> base_link back"];
+  MG   -> JTC [label="FollowJointTrajectory", color="#22314e", fontcolor="#22314e"];
+  NAV  -> RVIZ [dir=back, label="goals", style=dashed];
+  MG   -> RVIZ [dir=back, label="plan & execute", style=dashed];
+}
