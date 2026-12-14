@@ -15,11 +15,13 @@ Mapping, localization and holonomic Nav2 navigation for the ROBOTIS AI Worker FF
 Each config file says, key by key, where it differs from upstream and why. Every node runs on sim
 time (`test_sim_time_everywhere`).
 
-Status: Phase 7. slam_toolbox maps `test_arena` (a committed map, in the world frame), AMCL
+Status: v0.1.0. slam_toolbox maps `test_arena` (a committed map, in the world frame), AMCL
 localizes on it from any spawn preset, and Nav2 drives through the 1.2 m doorway and strafes to
 goals beside the robot. Measured (tier 3, 2026-12-09): doorway goal in 32.5 s sim, 0.058 m /
 0.006 rad from it by ground truth; a goal 1 m to the left reached with 0.001 rad of heading change.
 Numbers and walkthrough: [docs/guides/mapping-and-navigation.md](../../../docs/guides/mapping-and-navigation.md).
+With MoveIt in the same stack and one RViz:
+[`scripts/demos/nav-and-moveit.sh`](../../../scripts/demos/nav-and-moveit.sh).
 
 ## Data flow
 

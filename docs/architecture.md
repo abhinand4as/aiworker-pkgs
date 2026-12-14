@@ -232,15 +232,14 @@ aiworker-pkgs/
 │   │   ├── mapping-and-navigation.md
 │   │   ├── moveit.md
 │   │   └── upstream-sync.md
-│   └── media/
+│   └── media/                    architecture.{dot,svg} (README diagram; dot source)
 ├── scripts/
 │   ├── README.md
 │   ├── setup.sh                  apt + rosdep + vcs import (idempotent)
 │   ├── dev.sh                    build | test | test-sim | lint | format | clean | doctor
 │   ├── sync-upstream.sh          bump ai_worker, regenerate deps.repos, rebuild, retest
 │   ├── lib/env.sh                ISAACSIM_PATH, ROS + overlay sourcing, RMW checks
-│   ├── lib/panes.sh              tmux/tilix helper (grove-g1 pattern)
-│   └── demos/{sim,mapping,navigation,moveit,nav-and-moveit}.sh
+│   └── demos/{mapping,navigation,moveit,nav-and-moveit}.sh   one ros2 launch each
 └── workspace/
     ├── cmake/aiw_common.cmake    aiw_target_defaults(), aiw_add_lint_tests()
     ├── deps.repos                ai_worker's own deps, pinned to SHAs (vcs import)
