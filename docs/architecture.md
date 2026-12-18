@@ -630,9 +630,11 @@ ffw_isaac_navigation/
 ```
 
 - **Holonomic control**: one MPPI controller with `motion_model: "Omni"` (upstream's
-  `OmniController` critic set) for every path, SmacPlanner2D, and Nav2's default behaviour trees.
-  Upstream's tree hands paths over 2 m to a car-like `CurveController` (vy 0.25, prefer forward);
-  that and its Reeds-Shepp hybrid planner are left out. Velocity smoother
+  `OmniController` critic set plus `CurveController`'s `PathAngleCritic` and
+  `PreferForwardCritic`, off within 1.5 m of the goal; `vy_max` 0.12) for every path,
+  SmacPlanner2D, and Nav2's default behaviour trees: the robot faces its path on the way and
+  strafes only for corrections and short goals. Upstream's tree instead hands paths over 2 m to
+  `CurveController`; that switch and its Reeds-Shepp hybrid planner are left out. Velocity smoother
   `max_velocity: [0.5, 0.5, 1.0]`, inside the swerve controller's own limits; it is the stack's
   only `/cmd_vel` writer (controller and behaviors publish `cmd_vel_nav`; no collision_monitor).
 - **Footprint** polygon from the base mesh bounds (x -0.40..0.23, y -0.30..0.30, padded;
