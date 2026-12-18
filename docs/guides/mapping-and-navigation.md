@@ -51,9 +51,10 @@ cannot rotate, so start mapping at yaw 0 (`save_map` refuses otherwise).
 ```
 
 AMCL loads `maps/<world>.yaml` (or `map:=<file>`) and starts at the spawn pose. Click **Nav2
-Goal** in RViz and drag to set a heading. The SG2 is holonomic: MPPI's `Omni` model weighs
-sideways and diagonal motion like forward motion, so short lateral goals are reached by strafing
-and the robot turns only when the goal heading asks for it. Goals behind the inner wall go through
+Goal** in RViz and drag to set a heading. The SG2 is holonomic, but on the way it drives facing
+its path: MPPI's `Omni` model with `PathAngleCritic` and `PreferForwardCritic` (from upstream's
+`CurveController`) and sideways speed capped at 0.12 m/s for corrections. Within 1.5 m of the goal
+those critics switch off, so a goal beside the robot is reached by strafing, without turning. Goals behind the inner wall go through
 the 1.2 m doorway (the costmaps use the SG2's 0.67 x 0.64 m footprint, not a 0.88 m circle).
 
 Teleop and Nav2 both write `/cmd_vel`, so `nav:=true teleop:=true` is refused (one writer at a
@@ -69,7 +70,8 @@ Numbers from the tier-3 suites (`./scripts/dev.sh test-sim ffw_isaac_navigation`
 | Mapping `test_arena` (scripted drive through both rooms, 81 s sim, RTF 0.92) | 113.7-114.7 m^2 of 120 m^2 known; 96-97 % of occupied cells within 0.1 m of a wall or obstacle; doorway 100 % free | > 90 m^2; >= 95 %; >= 80 % free, none occupied (`test_slam_map`) |
 | `save_map` origin | equals slam_toolbox's origin + spawn pose, to `map_saver_cli`'s 1 mm rounding | 1.5 mm |
 | Goal past the doorway, (-3, 0) -> (2.8, 0.5) | 32.5 s sim; 0.058 m, 0.006 rad from the goal by ground truth; AMCL within 0.09 m; no recovery behaviour | 120 s; 0.25 m, 0.25 rad (`test_navigate_to_pose`) |
-| Goal 1 m to the left, same yaw | reached in 3.8 s by strafing; heading change 0.001 rad; stops 0.17-0.20 m short (inside the 0.2 m goal tolerance) | < 0.2 rad; < 0.25 m (`test_holonomic_goal`) |
+| Goal 1 m to the left, same yaw | reached in 3.8 s by strafing; heading change 0.001 rad; stops 0.17-0.20 m short (inside the 0.2 m goal tolerance). With `vy_max` 0.12 (2026-12-18): 7.4-7.5 s, heading change 0.006-0.010 rad, final error 0.223-0.236 m | < 0.2 rad; < 0.25 m (`test_holonomic_goal`) |
+| Heading vs direction of travel (2026-12-18, `|atan2(vy, vx)|` of `/odom` while moving) | doorway goal: 6 deg mean, 29 deg worst (40 deg mean before the heading critics); 32.6 s sim, 0.047 m / 0.010 rad from the goal | — |
 | MPPI control loop | 20 Hz held (Nav2 1.3's solver budget; upstream's ran at 6.7 Hz next to Isaac) | — |
 
 **The swerve deadband.** `ffw_swerve_drive_controller` zeroes each `/cmd_vel` axis below

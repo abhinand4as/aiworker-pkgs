@@ -4,8 +4,10 @@
 #
 # Left out on purpose: upstream's behaviour tree (config/bt/nav_modes.xml) and its CurveController.
 # That tree hands every path longer than 2 m to CurveController (vy_max 0.25, PreferForwardCritic),
-# so long goals were driven like a car; the plan wants the SG2 to move sideways when useful, so one
-# Omni controller follows every path and bt_navigator runs Nav2's default trees. Also left out:
+# switching controller abruptly at 2 m. Instead one Omni controller follows every path with
+# CurveController's heading critics (PathAngleCritic, PreferForwardCritic) switched off near the goal:
+# the SG2 faces its direction of travel on the way and can still strafe to a goal beside it
+# (test_holonomic_goal). bt_navigator runs Nav2's default trees. Also left out:
 # collision_monitor (upstream disables its only polygon), docking_server, route_server, amcl (in
 # localization.yaml).
 #
@@ -58,8 +60,8 @@ controller_server:
       yaw_goal_tolerance: 0.05
       stateful: true
 
-    # Upstream's OmniController, with the plan's limits (vx/vy 0.5, wz 1.0: inside the velocity
-    # smoother and swerve_drive_controller limits).
+    # Upstream's OmniController, with the plan's limits (vx 0.5, wz 1.0: inside the velocity
+    # smoother and swerve_drive_controller limits) and a lower vy_max (below).
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
       motion_model: "Omni"
@@ -73,11 +75,15 @@ controller_server:
       temperature: 0.25
       gamma: 0.018
       vx_std: 0.15
-      vy_std: 0.15
+      vy_std: 0.1               # upstream 0.15; sampled around the lower vy_max
       wz_std: 0.35
       vx_max: 0.5               # upstream 0.55
       vx_min: -0.5              # upstream -0.55
-      vy_max: 0.5               # upstream 0.55; MPPI 1.3 has no vy_min (symmetric)
+      # upstream 0.55; MPPI 1.3 has no vy_min (symmetric). Sideways is for corrections and short
+      # goals: at 0.5 the SG2 crabbed along whole paths. Measured on test_arena's doorway goal and
+      # back, |atan2(vy, vx)| while moving (2026-12-18): critics off 36/27 deg mean; critics on,
+      # vy_max 0.25: 17-19 deg; vy_max 0.12: 6-12 deg mean, 10-34 deg p90, goal times unchanged.
+      vy_max: 0.12
       wz_max: 1.0               # upstream 0.8
       ax_max: 3.0
       ax_min: -3.0
@@ -95,6 +101,8 @@ controller_server:
         - GoalAngleCritic
         - PathAlignCritic       # not in upstream's OmniController (see below)
         - PathFollowCritic
+        - PathAngleCritic       # from upstream's CurveController: face the path
+        - PreferForwardCritic   # from upstream's CurveController: forward over reverse
       ConstraintCritic:
         enabled: true
         cost_power: 1
@@ -139,6 +147,24 @@ controller_server:
         cost_weight: 5.0
         offset_from_furthest: 1
         threshold_to_consider: 1.2
+      # Turns the SG2 to face the path. Values: upstream CurveController's, except
+      # threshold_to_consider (m to the goal below which the critic is off): 1.5 instead of 0.5, so a
+      # goal within 1.5 m (test_holonomic_goal: 1 m to the left) is still reached by strafing,
+      # and the final turn to the goal heading happens there, not at the goal.
+      PathAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 6.0
+        offset_from_furthest: 3
+        threshold_to_consider: 1.5
+        max_angle_to_furthest: 0.4     # rad of heading error tolerated before any cost
+        mode: 0                        # FORWARD_PREFERENCE
+      # Penalises reversing. Upstream CurveController's weight; threshold as PathAngleCritic.
+      PreferForwardCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 9.0
+        threshold_to_consider: 1.5
 
 # Footprint: the base's mesh bounds (x -0.40..0.23, y -0.30..0.30) padded, instead of upstream's
 # robot_radius 0.44, so the SG2 fits a 1.2 m doorway in any heading (architecture 7.2).

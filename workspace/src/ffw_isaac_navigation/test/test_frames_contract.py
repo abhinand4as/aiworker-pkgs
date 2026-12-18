@@ -83,6 +83,22 @@ def test_holonomic_models(docs: dict) -> None:
     assert server["min_y_velocity_threshold"] < 0.01, "y velocity is motion on a swerve base"
 
 
+# test_holonomic_goal's goal is 1 m beside the robot; the heading critics must be off by then.
+SIDEWAYS_GOAL_M = 1.0
+
+
+def test_heading_critics_spare_short_sideways_goals(docs: dict) -> None:
+    """The SG2 faces its path on the way but still strafes to a goal beside it."""
+    server = _params(docs, "nav2", "controller_server")
+    for name in server["controller_plugins"]:
+        c = server[name]
+        for critic in ("PathAngleCritic", "PreferForwardCritic"):
+            assert critic in c["critics"], (name, critic)
+            assert c[critic]["threshold_to_consider"] > SIDEWAYS_GOAL_M, (name, critic)
+        assert c["PathAngleCritic"]["mode"] == 0, "forward preference"
+        assert 0.0 < c["vy_max"] < c["vx_max"], "sideways is for corrections"
+
+
 def test_footprint_is_the_robots(docs: dict) -> None:
     for costmap in ("local_costmap", "global_costmap"):
         params = _params(docs, "nav2", costmap, costmap)

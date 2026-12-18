@@ -10,7 +10,9 @@ Mapping, localization and holonomic Nav2 navigation for the ROBOTIS AI Worker FF
 - **Navigation**: Nav2 with SmacPlanner2D and one MPPI controller, `motion_model: "Omni"`, seeded
   from upstream's `navigation_mppi.yaml` ([`config/nav2_params.yaml`](config/nav2_params.yaml)),
   with the SG2's footprint polygon instead of upstream's 0.44 m radius, so it can pass a 1.2 m
-  doorway in any heading and move sideways when that is shorter.
+  doorway in any heading. On the way the SG2 faces its direction of travel (`PathAngleCritic`,
+  `PreferForwardCritic`, `vy_max` 0.12); within 1.5 m of the goal those critics are off, so a goal
+  beside the robot is reached by strafing.
 
 Each config file says, key by key, where it differs from upstream and why. Every node runs on sim
 time (`test_sim_time_everywhere`).
@@ -19,6 +21,8 @@ Status: v0.1.0. slam_toolbox maps `test_arena` (a committed map, in the world fr
 localizes on it from any spawn preset, and Nav2 drives through the 1.2 m doorway and strafes to
 goals beside the robot. Measured (tier 3, 2026-12-09): doorway goal in 32.5 s sim, 0.058 m /
 0.006 rad from it by ground truth; a goal 1 m to the left reached with 0.001 rad of heading change.
+With the heading critics (2026-12-18) the SG2 drives the doorway goal facing its path (6 deg mean
+heading error, was 40 deg) in 32.6 s; the sideways goal takes 7.5 s and still turns < 0.01 rad.
 Numbers and walkthrough: [docs/guides/mapping-and-navigation.md](../../../docs/guides/mapping-and-navigation.md).
 With MoveIt in the same stack and one RViz:
 [`scripts/demos/nav-and-moveit.sh`](../../../scripts/demos/nav-and-moveit.sh).
@@ -180,7 +184,7 @@ Subscribed: `/scan` (best effort), `/odom`, `/clock`, `/goal_pose`, `/initialpos
 | Test | Tier / label | Checks |
 |---|---|---|
 | `test_sim_time_everywhere` | 1 | every node block in `config/*.yaml` sets `use_sim_time: true`; no config file escapes the check; every launch file sets the global `use_sim_time` before starting anything |
-| `test_frames_contract` | 1 | SLAM, AMCL, costmaps, BT navigator and behaviors use `swerve_drive_controller`'s `base_link`/`odom` and `/odom`; `/scan` everywhere; MPPI `Omni`, AMCL omni model; footprint equals `robot_spec.BASE_FOOTPRINT`, no `robot_radius`; inflation covers it; MPPI <= velocity smoother <= swerve limits; lifecycle node lists match the files |
+| `test_frames_contract` | 1 | SLAM, AMCL, costmaps, BT navigator and behaviors use `swerve_drive_controller`'s `base_link`/`odom` and `/odom`; `/scan` everywhere; MPPI `Omni`, AMCL omni model; footprint equals `robot_spec.BASE_FOOTPRINT`, no `robot_radius`; inflation covers it; MPPI <= velocity smoother <= swerve limits; heading critics present and off for a 1 m sideways goal, `vy_max` < `vx_max`; lifecycle node lists match the files |
 | `test_nav_params` | 1 | overrides go to their file, unknown nodes and wall time rejected, computed values then overrides; maps resolve; `world_origin` shift and its yaw refusal |
 | `test_launch_args` | 1 | every launch file loads; declared args match the tables above |
 | `test_slam_map` | 3, `simulator` | scripted drive through both rooms (ground-truth feedback): known area, doorway free, occupied cells on the arena's solids; `save_map` origin = map origin + spawn |
