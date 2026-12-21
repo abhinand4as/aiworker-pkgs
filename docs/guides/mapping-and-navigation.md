@@ -3,7 +3,8 @@
 How to build a map of a world with slam_toolbox, save it, and navigate on it with AMCL and Nav2
 in Isaac Sim 6.2.0. Design background: [architecture 7.2](../architecture.md#72-ffw_isaac_navigation);
 package reference: [`ffw_isaac_navigation` README](../../workspace/src/ffw_isaac_navigation/README.md);
-simulator basics: [isaac-sim.md](isaac-sim.md).
+simulator basics: [isaac-sim.md](isaac-sim.md). For a larger world (8 rooms, 10 doors, 44
+obstacles) with a ready map and a 9-goal check, see [nav-rooms.md](nav-rooms.md).
 
 Every command below runs in a terminal where `source scripts/lib/env.sh` was run first (Isaac must
 inherit the sourced ROS and overlay, [isaac-sim.md](isaac-sim.md#environment-why-the-shell-matters)).
